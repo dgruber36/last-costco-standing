@@ -47,6 +47,7 @@ button.go{background:var(--acc);border-color:var(--acc);color:#fff}
 @media(min-width:1700px){.main{grid-template-columns:minmax(0,1fr) 380px}.side{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .card h2{font-size:26px;margin-bottom:6px}.card h3{font-size:19px;margin:10px 0 6px}
+.phases{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:4px}.phases li{font-size:13px;padding:4px 8px;border-radius:6px;background:var(--bg);color:var(--mute)}.phases li.now{background:var(--acc);color:#fff;font-weight:700}.phases li.done{text-decoration:line-through}
 .res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
 .res div{background:var(--bg);border-radius:8px;padding:6px 8px}.res b{display:block;font-size:24px;font-family:"Big Shoulders Display",sans-serif}
 .res span{font-size:13px;color:var(--mute)}
@@ -83,6 +84,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}th{font-size:13px;color:
 </style>
 <section class="band lower">
   <div class="card"><h2>The factions</h2><div id="score"></div></div>
+  <div class="card"><h2>Recent battles</h2><div id="reports"></div></div>
 </section>
 
 <style>
@@ -93,11 +95,12 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}th{font-size:13px;color:
 textarea{width:100%;min-height:90px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px;font-size:13px;font-family:ui-monospace,monospace}
 </style>
 <section class="band rules">
-  <div class="card"><h2>Your turn</h2><ol style="padding-left:20px;margin:4px 0">
-    <li><b>Purchase units</b> with IPCs. They're placed in a town you hold and can't move until next turn.</li>
-    <li><b>Move and attack.</b> Moving into enemy or neutral territory starts a battle.</li>
-    <li><b>Hunt bison</b> with land units that haven't moved. Each land unit brings back 1 food, the Ram brings 2.</li>
-    <li><b>End turn</b> to collect income.</li></ol></div>
+  <div class="card"><h2>Your turn (Axis &amp; Allies order)</h2><ol style="padding-left:20px;margin:4px 0">
+    <li><b>Purchase units</b> with IPCs and take your one gamble. New units wait until the last phase.</li>
+    <li><b>Combat move:</b> send units into enemy or neutral ground. Stacks from several territories can join one attack.</li>
+    <li><b>Conduct combat:</b> fight each battle on the battle board. Attackers can retreat after any round.</li>
+    <li><b>Noncombat move:</b> move units that haven't moved into friendly ground, and hunt bison (1 food per land unit, 2 for the Ram).</li>
+    <li><b>Place units</b> in towns you hold, then <b>End turn</b> to collect income.</li></ol></div>
   <div class="card" style="grid-column:span 2"><h2>Units</h2><table class="stack" id="unitTable"></table>
     <p class="muted">Roll a die per unit. A roll at or under its number is a hit. Cheapest units die first. Neutral forces fight like climbers.</p></div>
   <div class="card"><h2>Rivers and lakes</h2><ul>
@@ -129,6 +132,7 @@ textarea{width:100%;min-height:90px;border-radius:8px;border:1px solid var(--lin
 .ov.on{display:flex}.dlg{background:var(--panel);border-radius:14px;max-width:560px;width:100%;padding:20px;border:2px solid var(--acc);max-height:92vh;overflow:auto}
 .dlg h2{font-size:32px}.vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:12px 0}
 .dice{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.die{width:26px;height:26px;border-radius:5px;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--bg);border:1px solid var(--line)}
+.board2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:10px 0}.side{background:var(--bg);border-radius:10px;padding:10px}.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.col{background:var(--panel);border-radius:8px;padding:6px;min-height:90px}.cv{font:900 22px 'Big Shoulders Display',sans-serif}.cv small{display:block;font:12px Barlow,sans-serif;color:var(--mute)}.u{font-size:13px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}.u span{color:var(--mute);font-size:11px;width:100%}.cas{margin-top:8px;font-size:14px;color:var(--bad)}.die.spin{transform:rotate(18deg)}.dlg{max-width:760px!important}
 .die.h{background:var(--bad);color:#fff;border-color:var(--bad)}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;font-weight:700;text-decoration:none;border:1px solid var(--acc)}.btn.go{background:var(--acc);color:#fff}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;z-index:10;max-width:92vw}
@@ -238,7 +242,7 @@ function reach(a,p,c){const air=isAir(c),kay=isKayak(c),range=rangeOf(c),d={[a]:
     d[n]=nd;if(n!==a)out.add(n);if(nd<range&&(air||passable(n,p)))q.push(n)}}return out}
 const rangeOf=c=>{const ks=KEYS.filter(k=>c[k]>0);if(!ks.length)return 0;if(isKayak(c)||c.rf>0)return 2;return Math.min(...ks.map(k=>k==='ky'?1:s.blizzard&&UI[k].veh?1:s.blizzard&&UI[k].air?0:UI[k].m))};
 function log(t){s.seq=(s.seq||0)+1;s.log.unshift({r:s.round,t,n:s.seq});s.log.length=Math.min(s.log.length,30)}
-const unitsOf=p=>T.reduce((a,t)=>a+tot(s.units[t.id][p]),0);
+const unitsOf=p=>T.reduce((a,t)=>a+tot(s.units[t.id][p]),0)+Object.values(s.att||{}).reduce((a,A)=>a+(A.p===p?tot(A.u):0),0)+KEYS.reduce((a,k)=>a+(curP()===p?(s.pending&&s.pending[k])||0:0),0);
 const terrsOf=p=>T.filter(t=>s.own[t.id]===p);
 function kill(u,n){for(const k of KILL)while(n>0&&(u[k]||0)>0){u[k]--;n--}return n}
 function d6(){return 1+Math.floor(Math.random()*6)}
@@ -246,8 +250,10 @@ function capture(t,p){const prev=s.own[t];s.own[t]=p;log(`${P[p].n} took ${TI[t]
 function checkElim(k){if(k==='L'||k<0||!s.players[k].alive)return;if(!terrsOf(k).length&&!unitsOf(k)){s.players[k].alive=false;log(`${P[k].n} has been wiped off the map.`)}
   for(const tm of[0,1])if(P.every((x,i)=>x.team!==tm||!s.players[i].alive)&&s.winner==null){s.winner=1-tm;log(`${TEAMS[1-tm]} wins by wiping out ${TEAMS[tm]}.`)}}
 
+const PH=['buy','combat','battles','move','place'],PHN={buy:'Purchase',combat:'Combat move',battles:'Conduct combat',move:'Noncombat move',place:'Place units'};
+function norm(g){if(!g)return g;g.phase=g.phase||'buy';g.pending=g.pending||{};g.att=g.att||{};g.reports=g.reports||[];if(g.battle&&!g.battle.rounds){const B=g.battle;g.att[B.b]={p:B.p,u:B.u,from:{[B.a]:{...B.u}}};g.battle={b:B.b,round:0,rounds:[],need:0}}return g}
 function startTurn(){
-  s.turnSeq=s.seq||0;s.gambled=false;s.moved={};s.blizzard=false;const p=curP(),pl=s.players[p],r=d6();let ev;
+  s.turnSeq=s.seq||0;s.gambled=false;s.moved={};s.phase='buy';s.pending={};s.att={};s.battle=null;s.blizzard=false;const p=curP(),pl=s.players[p],r=d6();let ev;
   if(r===1&&unitsOf(p)){const n=Math.max(1,Math.floor(unitsOf(p)/6)),saved=Math.min(pl.med,n);pl.med-=saved;let lost=n-saved;
     for(const t of T){if(!lost)break;const u=s.units[t.id][p];if(u)lost=kill(u,lost),clean(t.id)}
     ev={n:'Outbreak',t:`${n} unit${n>1?'s':''} fell sick. Medicine saved ${saved}.`}}
@@ -277,44 +283,69 @@ function roundEnd(){
 }
 function doMove(a,b,c){
   const p=curP(),id=idle(a,p);if(!tot(c))return toast('Pick some units to move.');
+  if(s.phase!=='combat'&&s.phase!=='move')return toast('Units move in the Combat move and Noncombat move phases.');
   for(const k in c)if(c[k]>id[k])return toast('Not enough units that can still move.');
   if(!reach(a,p,c).has(b))return toast('Out of range.');
   if(c.rf>0&&passN(c)>2*c.rf)return toast('Each raft carries 2 land units.');
   const hold=!hostile(b,p)&&(WAT(b)||s.own[b]<0||P[s.own[b]].team!==P[p].team);if(hold&&!landTot(c))return toast(WAT(b)?"Aircraft can't hold water. Send kayakers.":"Aircraft can't take territory alone. Send a land unit with them.");
+  if(s.phase==='move'&&(hostile(b,p)||hold&&!WAT(b)))return toast('Attacks and captures happen in the Combat move phase.');
   const u=G(a,p);for(const k in c)add(u,k,-c[k]);clean(a);
-  if(hostile(b,p)){s.battle={a,b,p,u:{...c},round:0,last:null};log(`${P[p].n} attacks ${TI[b].n}.`)}
+  if(hostile(b,p)){const A=s.att[b]||(s.att[b]={p,u:{},from:{}});for(const k in c){add(A.u,k,c[k]);add(A.from[a]||(A.from[a]={}),k,c[k])}log(`${P[p].n} sent ${tot(c)} to attack ${TI[b].n}.`)}
   else{const d=G(b,p);for(const k in c)add(d,k,c[k]);markMoved(b,p,c);const o=s.own[b];if(!WAT(b)&&(o<0||P[o].team!==P[p].team))capture(b,p);else log(`${P[p].n} moved ${tot(c)} into ${TI[b].n}.`)}
   moveMode=false;sel=b;pick={};commit();
 }
 const defKeys=(b,p)=>Object.keys(s.units[b]).filter(k=>team(k)!==P[p].team&&tot(s.units[b][k])).sort((x,y)=>(x==s.own[b]?-1:0)-(y==s.own[b]?-1:0));
-function rollSide(list){const f=[];list.forEach(([u,tab])=>{for(const k of KEYS)for(let i=0;i<(u[k]||0);i++){const v=d6();f.push({v,h:v<=tab[k]})}});return f}
+function rollSide(list){const f=[];list.forEach(([u,tab])=>{for(const k of KEYS)for(let i=0;i<(u[k]||0);i++){const v=d6();f.push({k,c:tab[k],v,h:v<=tab[k]})}});return f}
+const sumU=list=>{const o={};list.forEach(u=>KEYS.forEach(k=>{if(u[k])add(o,k,u[k])}));return o};
+let finishMsg='';
+function openBattle(b){if(s.phase!=='battles'||!s.att[b])return;s.battle={b,round:0,rounds:[],need:0};commit()}
 function battleRound(){
-  const B=s.battle,p=B.p,b=B.b,dk=defKeys(b,p);
-  const af=rollSide([[B.u,ATT]]),df=rollSide(dk.map(k=>[s.units[b][k],k==='L'?{s:2,h:2,t:2}:DEF]));
+  const B=s.battle,b=B.b,A=s.att[b],p=A.p,dk=defKeys(b,p);if(B.need)return;
+  const aU={...A.u},dU=sumU(dk.map(k=>s.units[b][k]));
+  const af=rollSide([[A.u,ATT]]),df=rollSide(dk.map(k=>[s.units[b][k],DEF]));
   let aH=af.filter(x=>x.h).length,dH=df.filter(x=>x.h).length;const notes=[];const pl=s.players[p];
   if(dH>0&&pl.medic&&pl.med>0){pl.med--;dH--;notes.push(`${P[p].n} used medicine to cancel a hit.`)}
   const o=WAT(b)?+(dk.find(k=>k!=='L')??-1):s.own[b];if(o>=0&&aH>0&&s.players[o].medic&&s.players[o].med>0&&team(o)!==P[p].team){s.players[o].med--;aH--;notes.push(`${P[o].n} used medicine to cancel a hit.`)}
-  kill(B.u,dH);let r=aH;for(const k of dk){r=kill(s.units[b][k],r);if(!r)break}clean(b);
-  B.round++;B.last={af,df,aH,dH,notes};
-  const dLeft=defKeys(b,p).reduce((a,k)=>a+tot(s.units[b][k]),0),aLeft=tot(B.u);
-  if(!dLeft&&aLeft&&!landTot(B.u)){const r=G(B.a,p);for(const k in B.u)add(r,k,B.u[k]);markMoved(B.a,p,B.u);s.battle=null;log(`${P[p].n}'s aircraft cleared ${TI[b].n} and flew home.`);finishMsg=`${TI[b].n} cleared. Aircraft returned to ${TI[B.a].n}.`}
-  else if(!dLeft&&aLeft){const d=G(b,p);for(const k in B.u)add(d,k,B.u[k]);markMoved(b,p,B.u);s.battle=null;
-    if(!WAT(b)&&(s.own[b]<0||P[s.own[b]].team!==P[p].team))capture(b,p);else if(WAT(b))log(`${P[p].n} now holds ${TI[b].n}.`);dk.forEach(k=>k!=='L'&&checkElim(+k));finishMsg=`Victory at ${TI[b].n}.`}
-  else if(!aLeft){s.battle=null;log(`${P[p].n}'s attack on ${TI[b].n} was beaten back.`);checkElim(p);finishMsg=`The attack on ${TI[b].n} failed.`}
+  const before=sumU(dk.map(k=>({...s.units[b][k]})));let r=aH;for(const k of dk){r=kill(s.units[b][k],r);if(!r)break}clean(b);
+  const after=sumU(defKeys(b,p).map(k=>s.units[b][k])),dCas={};KEYS.forEach(k=>{const n=(before[k]||0)-(after[k]||0);if(n>0)dCas[k]=n});
+  const rd={aU,dU,af,df,aH,dH,notes,dCas,aCas:{}};B.rounds.push(rd);B.round++;B.rid=Math.random().toString(36).slice(2);
+  if(dH>=tot(A.u)){rd.aCas={...A.u};A.u={};checkBattle()}else if(dH>0)B.need=dH;else checkBattle();
   commit();
 }
-let finishMsg='';
-function retreat(){const B=s.battle,d=G(B.a,B.p);for(const k in B.u)add(d,k,B.u[k]);markMoved(B.a,B.p,B.u);log(`${P[B.p].n} retreated from ${TI[B.b].n}.`);s.battle=null;commit()}
-function hunt(t){const p=curP(),i=idle(t,p),y=Math.min(huntYield(i),s.herd[t]||0);if(!y)return toast('Nothing to hunt here.');s.herd[t]-=y;s.players[p].food+=y;const land={};KEYS.forEach(k=>{if(!UI[k].air)land[k]=i[k]});markMoved(t,p,land);log(`${P[p].n} took ${y} bison at ${TI[t].n}.`);commit()}
+function cheapest(u,n){const o={};for(const k of KILL){const m=Math.min(n,u[k]||0);if(m){o[k]=m;n-=m}}return o}
+function takeCasualties(c){const B=s.battle,A=s.att[B.b];if(tot(c)!==B.need)return toast(`Pick exactly ${B.need}.`);for(const k in c){if((c[k]||0)>(A.u[k]||0))return toast('Not that many of those.')}
+  for(const k in c)add(A.u,k,-c[k]);B.rounds[B.rounds.length-1].aCas=c;B.need=0;checkBattle();commit()}
+function sendHome(A,u){for(const o in A.from){const back={};for(const k in u){const m=Math.min(u[k]||0,A.from[o][k]||0);if(m){back[k]=m;u[k]-=m}}if(tot(back)){const d=G(o,A.p);for(const k in back)add(d,k,back[k]);markMoved(o,A.p,back)}}}
+function endBattle(res,msg){const B=s.battle,A=s.att[B.b];s.reports.unshift({r:s.round,p:A.p,b:B.b,res,rounds:B.rounds});s.reports.length=Math.min(s.reports.length,12);delete s.att[B.b];s.battle=null;finishMsg=msg}
+function checkBattle(){
+  const B=s.battle,b=B.b,A=s.att[b],p=A.p,dk=defKeys(b,p);
+  const dLeft=dk.reduce((a,k)=>a+tot(s.units[b][k]),0),aLeft=tot(A.u);
+  if(!dLeft&&aLeft){const air={},land={};KEYS.forEach(k=>{if(A.u[k])(UI[k].air?air:land)[k]=A.u[k]});
+    if(tot(air))sendHome(A,air);
+    if(tot(land)){const d=G(b,p);for(const k in land)add(d,k,land[k]);markMoved(b,p,land);if(!WAT(b)&&(s.own[b]<0||P[s.own[b]].team!==P[p].team))capture(b,p);else if(WAT(b))log(`${P[p].n} now holds ${TI[b].n}.`);endBattle('won',`Victory at ${TI[b].n}.`)}
+    else{log(`${P[p].n}'s aircraft cleared ${TI[b].n} and flew home.`);endBattle('cleared',`${TI[b].n} cleared. Aircraft flew home.`)}
+    dk.forEach(k=>k!=='L'&&checkElim(+k))}
+  else if(!aLeft){log(`${P[p].n}'s attack on ${TI[b].n} was beaten back.`);endBattle('lost',`The attack on ${TI[b].n} failed.`);checkElim(p)}
+}
+function retreat(to){const B=s.battle,A=s.att[B.b];if(!A.from[to])return;const d=G(to,A.p);for(const k in A.u)add(d,k,A.u[k]);markMoved(to,A.p,A.u);log(`${P[A.p].n} retreated from ${TI[B.b].n} to ${TI[to].n}.`);endBattle('retreated',`Retreated to ${TI[to].n}.`);commit()}
+function callOff(b){const A=s.att[b];if(!A||s.phase!=='combat')return;const u={...A.u};for(const o in A.from){const d=G(o,A.p);for(const k in A.from[o])add(d,k,A.from[o][k])}delete s.att[b];log(`${P[A.p].n} called off the attack on ${TI[b].n}.`);commit()}
+function nextPhase(){const i=PH.indexOf(s.phase);if(i<0||i>=PH.length-1)return;
+  if(s.phase==='battles'&&Object.keys(s.att).length)return toast('Fight every battle first.');
+  let nx=PH[i+1];if(nx==='battles'&&!Object.keys(s.att).length)nx='move';s.phase=nx;moveMode=false;log(`${P[curP()].n}: ${PHN[nx]}.`);commit()}
+function hunt(t){if(s.phase!=='move')return toast('Hunting happens in the Noncombat move phase.');const p=curP(),i=idle(t,p),y=Math.min(huntYield(i),s.herd[t]||0);if(!y)return toast('Nothing to hunt here.');s.herd[t]-=y;s.players[p].food+=y;const land={};KEYS.forEach(k=>{if(!UI[k].air)land[k]=i[k]});markMoved(t,p,land);log(`${P[p].n} took ${y} bison at ${TI[t].n}.`);commit()}
 const rallyOK=(t,p)=>s.own[t]===p&&(TI[t].sup>=2||TI[t].cc||!terrsOf(p).some(x=>x.sup>=2||x.cc));
-function buy(k,t){const p=curP(),pl=s.players[p];if(pl.sup<UI[k].c)return toast('Not enough IPCs.');if(!rallyOK(t,p))return toast('Pick a town you hold.');if(k==='rf'){const w=NB[t].find(n=>WAT(n)&&!hostile(n,p));if(!w)return toast('Rafts launch on water next to the town. Pick a town on a river or lake.');t=w}pl.sup-=UI[k].c;add(G(t,p),k,1);markMoved(t,p,{[k]:1});log(`${P[p].n} bought a ${UI[k].n} in ${TI[t].n}.`);commit()}
+function buy(k){if(s.phase!=='buy')return toast('Buy units in the Purchase phase.');const p=curP(),pl=s.players[p];if(pl.sup<UI[k].c)return toast('Not enough IPCs.');pl.sup-=UI[k].c;add(s.pending,k,1);commit()}
+function unbuy(k){if(s.phase!=='buy'||!(s.pending[k]>0))return;s.pending[k]--;s.players[curP()].sup+=UI[k].c;commit()}
+function place(k,t){if(s.phase!=='place')return;const p=curP(),n=s.pending[k]||0;if(!n)return;if(!rallyOK(t,p))return toast('Pick a town you hold.');let dest=t;
+  if(k==='rf'){dest=NB[t].find(x=>WAT(x)&&!hostile(x,p));if(!dest)return toast('Rafts launch on water next to the town. Pick a town on a river or lake.')}
+  add(G(dest,p),k,n);markMoved(dest,p,{[k]:n});s.pending[k]=0;log(`${P[p].n} placed ${n} ${UI[k].n}${n>1?'s':''} in ${TI[dest].n}.`);commit()}
 
 const GAM={poker:{n:'Poker night'},poach:{n:'Poaching'},meds:{n:'Black market meds',c:4},bribe:{n:'Bribe the looters',c:3}};
 const mineNear=(t,p)=>NB[t].some(n=>s.own[n]===p);
 const poachTargets=p=>LAND.filter(t=>(s.herd[t.id]||0)>0&&(s.own[t.id]<0||P[s.own[t.id]].team!==P[p].team)&&mineNear(t.id,p));
 const bribeTargets=p=>LAND.filter(t=>tot(s.units[t.id].L)>0&&mineNear(t.id,p));
 function gamble(kind){
-  if(!canAct()||s.battle)return;if(s.gambled)return toast('One gamble per turn.');
+  if(!canAct()||s.battle)return;if(s.phase!=='buy')return toast('Gambles happen in the Purchase phase.');if(s.gambled)return toast('One gamble per turn.');
   const p=curP(),pl=s.players[p],nm=P[p].n;let r=d6(),out,good=false;
   if(kind==='poker'){const bet=Math.floor(+$('bet').value||0);if(bet<1||bet>Math.min(10,pl.sup))return toast(`Bet 1 to ${Math.min(10,pl.sup)} IPCs.`);
     if(r<=3){pl.sup-=bet;out=`Busted. Lost ${bet} IPCs.`}else if(r===4)out='Broke even.';else if(r===5){pl.sup+=bet;good=true;out=`Won ${bet} IPCs.`}else{pl.sup+=2*bet;good=true;out=`Royal flush. Won ${2*bet} IPCs.`}}
@@ -331,6 +362,7 @@ function gamble(kind){
 function renderGamble(){
   const p=curP(),pl=s.players[p],ok=canAct()&&!s.battle;
   if(!ok){$('gambleCard').innerHTML='<h2>Gamble</h2><p class="muted">Available on your turn.</p>';return}
+  if(s.phase!=='buy'){$('gambleCard').innerHTML='<h2>Gamble</h2><p class="muted">Gambles happen in the Purchase phase.</p>';return}
   if(s.gambled){$('gambleCard').innerHTML='<h2>Gamble</h2><p class="muted">You already rolled the dice this turn.</p>';return}
   const pt=poachTargets(p),bt=bribeTargets(p),mx=Math.min(10,pl.sup);
   $('gambleCard').innerHTML=`<h2>Gamble</h2><p class="muted">One per turn. Roll a die and hope.</p>
@@ -345,7 +377,7 @@ function canAct(){return !!s&&!!GM&&s.winner==null&&(HOST||ME===curP())}
 const W=1300,H=1060;let cellPaths=null;
 function buildCells(){try{if(window.d3&&d3.Delaunay){const v=d3.Delaunay.from(LAND.map(t=>[t.x,t.y])).voronoi([0,0,W,H]);cellPaths=LAND.map((t,i)=>v.renderCell(i))}}catch(e){cellPaths=null}}
 function renderMap(){
-  const p=s?curP():0;let hi=new Set();const mv=moveMode&&sel?counts():null;if(mv)hi=reach(sel,p,mv);
+  const p=s?curP():0;let hi=new Set();const mv=moveMode&&sel?counts():null;if(mv){hi=reach(sel,p,mv);if(s.phase==='move')hi=new Set([...hi].filter(t=>!hostile(t,p)&&(WAT(t)||s.own[t]>=0&&P[s.own[t]].team===P[p].team)))}
   const tint=t=>{const o=s.own[t.id];return o>=0?P[o].c:'transparent'};
   let h=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Game map"><defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="10" stroke="var(--line)" stroke-width="2" opacity=".5"/></pattern></defs>`;
   if(cellPaths)h+=LAND.map((t,i)=>`<path class="cell" data-t="${t.id}" d="${cellPaths[i]}" fill="${tint(t)}" fill-opacity="${s.own[t.id]>=0?.34:0}" stroke="var(--ink)" stroke-opacity=".45" stroke-width="2.5" stroke-linejoin="round" style="cursor:pointer"/>`).join('')+(sel&&!WAT(sel)&&cellPaths?`<path d="${cellPaths[LAND.findIndex(t=>t.id===sel)]}" fill="none" stroke="var(--acc)" stroke-width="5" pointer-events="none"/>`:'')+LAND.map((t,i)=>hi.has(t.id)?`<path d="${cellPaths[i]}" fill="${hostile(t.id,p)?'var(--bad)':'var(--acc)'}" fill-opacity=".18" pointer-events="none"/>`:'').join('');
@@ -363,9 +395,11 @@ function renderMap(){
     h+=`<title>${esc(t.n)}${u.length?': '+u.map(k=>(k==='L'?'Neutral':P[k].n)+' '+KEYS.filter(x=>s.units[t.id][k][x]>0).map(x=>s.units[t.id][k][x]+' '+UI[x].n).join(', ')).join('; '):''}</title>`;
     const rows=[];u.forEach(k=>{const st=s.units[t.id][k],pc=[];KEYS.forEach(x=>{for(let n=0;n<(st[x]||0);n++)pc.push(x)});const c=k==='L'?'#55594e':P[k].c,max=18;
       const show=pc.length>max?pc.slice(0,max-1):pc;for(let r=0;r<show.length;r+=6)rows.push({c,pcs:show.slice(r,r+6)});if(pc.length>max)rows[rows.length-1].more=pc.length-max+1});
+    if(s.att&&s.att[t.id]){const A=s.att[t.id],pc=[];KEYS.forEach(x=>{for(let n=0;n<(A.u[x]||0);n++)pc.push(x)});for(let r=0;r<pc.length;r+=6)rows.push({c:P[A.p].c,pcs:pc.slice(r,r+6),atk:1})}
     const PS=22,gh=rows.length*(PS+3)-3,top=t.y-gh/2;
+    if(s.att&&s.att[t.id])h+=`<circle cx="${t.x}" cy="${t.y}" r="${Math.max(52,gh/2+14)}" fill="none" stroke="var(--bad)" stroke-width="4" stroke-dasharray="10 6"/>`;
     rows.forEach((r,ri)=>{const n=r.pcs.length+(r.more?1:0),w=n*(PS+3)-3,x0=t.x-w/2,y=top+ri*(PS+3);
-      r.pcs.forEach((x,j)=>{const px=x0+j*(PS+3);h+=`<rect x="${px}" y="${y}" width="${PS}" height="${PS}" rx="5" fill="${r.c}" stroke="#fff" stroke-width="1.6"/><use href="#i-${x}" x="${px+3}" y="${y+3}" width="16" height="16" style="color:#fff"/>`});
+      r.pcs.forEach((x,j)=>{const px=x0+j*(PS+3);h+=`<rect x="${px}" y="${y}" width="${PS}" height="${PS}" rx="5" fill="${r.c}" stroke="${r.atk?'var(--bad)':'#fff'}" stroke-width="${r.atk?3:1.6}"/><use href="#i-${x}" x="${px+3}" y="${y+3}" width="16" height="16" style="color:#fff"/>`});
       if(r.more){const px=x0+r.pcs.length*(PS+3);h+=`<rect x="${px}" y="${y}" width="${PS}" height="${PS}" rx="5" fill="${r.c}" stroke="#fff" stroke-width="1.6"/><text x="${px+PS/2}" y="${y+15}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">+${r.more}</text>`}});
     const ly=t.y+Math.max(t.w?44:(t.cc?72:62),gh/2+22);
     const sub=[t.bison?`bison ${s.herd[t.id]}`:'',t.med?'+1 med':'',t.w?`fish +${t.fish}`:''].filter(Boolean).join(' · ');
@@ -383,12 +417,18 @@ function renderStatus(){
   $('status').innerHTML=h;
 }
 function renderTurn(){
-  const p=curP(),pl=s.players[p],ok=canAct(),need=Math.ceil(unitsOf(p)/3);
+  const p=curP(),pl=s.players[p],ok=canAct(),need=Math.ceil(unitsOf(p)/3),i=PH.indexOf(s.phase);
   let h=`<h2 style="color:${P[p].c}">${esc(P[p].n)}</h2><div class="muted">${TEAMS[P[p].team]} · ${esc(seatName(p))}</div>
-  <div class="res"><div><b>${pl.sup}</b><span>IPCs</span></div><div><b>${pl.food}</b><span>food (eats ${need})</span></div><div><b>${pl.med}</b><span>medicine</span></div></div>`;
+  <div class="res"><div><b>${pl.sup}</b><span>IPCs</span></div><div><b>${pl.food}</b><span>food (eats ${need})</span></div><div><b>${pl.med}</b><span>medicine</span></div></div>
+  <ol class="phases">${PH.map((x,j)=>`<li class="${j<i?'done':j===i?'now':''}">${PHN[x]}</li>`).join('')}</ol>`;
+  const tip={buy:'Buy units and take your one gamble. New units arrive in the last phase.',combat:'Move units into enemy or neutral ground to attack. Several stacks can join one attack. Empty enemy ground is captured right away.',
+    battles:'Fight each battle on the battle board.',move:'Move units that haven\'t moved yet into friendly ground, and hunt bison.',place:'Put the units you bought into towns you hold, then end your turn.'}[s.phase];
+  h+=`<p class="muted" style="margin:6px 0">${tip}</p>`;
   if(s.event)h+=`<div class="ev"><b>${esc(s.event.n)}.</b> ${esc(s.event.t)}</div>`;
+  if(s.phase==='battles'&&Object.keys(s.att).length)h+=`<h3>Battles to fight</h3><div class="chips">${Object.keys(s.att).map(b=>`<span class="chip row" style="justify-content:space-between">${esc(TI[b].n)}${ok?`<button data-fight="${b}" class="go" style="min-height:36px">Fight</button>`:''}</span>`).join('')}</div>`;
   h+=`<label class="tog"><input type="checkbox" id="medic" ${pl.medic?'checked':''} ${ok?'':'disabled'}> Use medicine in battle</label>`;
-  h+=`<div class="row" style="margin-top:10px"><button class="go" id="endTurn" ${ok&&!s.battle?'':'disabled'}>End turn</button>${GM&&!ok&&s.winner==null?`<button id="nudge">Remind them</button>`:''}</div>${GM&&!ok&&s.winner==null?`<p class="muted">Waiting on ${esc(P[p].n)}. You'll get an email when it's your move.</p>`:''}`;
+  const last=s.phase==='place',blocked=s.battle||(s.phase==='battles'&&Object.keys(s.att).length);
+  h+=`<div class="row" style="margin-top:10px">${ok?(last?`<button class="go" id="endTurn">End turn</button>`:`<button class="go" id="nextPhase" ${blocked?'disabled':''}>Next: ${PHN[PH[i+1]==='battles'&&!Object.keys(s.att).length?'move':PH[i+1]]}</button>`):''}${GM&&!ok&&s.winner==null?`<button id="nudge">Remind them</button>`:''}</div>${GM&&!ok&&s.winner==null?`<p class="muted">Waiting on ${esc(P[p].n)} (${PHN[s.phase]}). You'll get an email when it's your move.</p>`:''}`;
   $('turnCard').innerHTML=h;
 }
 function counts(){const g=k=>{const e=$('mv-'+k);return e?Math.max(0,parseInt(e.value)||0):0},o={};KEYS.forEach(k=>o[k]=g(k));return o}
@@ -399,21 +439,23 @@ function renderTerr(){
   if(t.cc){const st=s.stock[sel];h+=`<div class="ev">Costco stock left: ${st.sup} IPCs, ${st.food} food, ${st.med} medicine.</div>`}
   const ks=Object.keys(s.units[sel]).filter(k=>tot(s.units[sel][k]));
   h+=`<h3>Units here</h3>`+(ks.length?`<div class="chips">${ks.map(k=>{const u=s.units[sel][k];return`<span class="chip">${sw(k==='L'?'#55594e':P[k].c)}${k==='L'?'Neutral':esc(P[k].n)}: ${uList(u)}</span>`}).join('')}</div>`:'<p class="muted">Nobody.</p>');
+  const A=s.att[sel];if(A)h+=`<div class="ev"><b>Under attack</b> by ${esc(P[A.p].n)}: ${uList(A.u)}</div>`+(canAct()&&s.phase==='combat'?`<div class="row" style="margin-top:6px"><button id="callOff">Call off attack</button></div>`:canAct()&&s.phase==='battles'&&!s.battle?`<div class="row" style="margin-top:6px"><button class="go" data-fight="${sel}">Fight this battle</button></div>`:'');
   const id=idle(sel,p);
-  if(ok&&tot(id)){
+  if(ok&&tot(id)&&(s.phase==='combat'||s.phase==='move')){
     h+=`<h3>Your units that can move</h3>${KEYS.filter(k=>id[k]).map(k=>`<div class="step"><label for="mv-${k}">${ico(k)} ${UI[k].n} (${id[k]}${WAT(sel)&&k!=='ky'&&k!=='rf'?' aboard':''})</label><input id="mv-${k}" type="number" min="0" max="${id[k]}" value="${Math.min(id[k],pick[k]??id[k])}" inputmode="numeric"></div>`).join('')}`;
-    h+=`<div class="row">${moveMode?`<button id="cancelMv">Cancel move</button><span class="muted">Click a ringed space. Red means battle.</span>`:`<button class="go" id="startMv">Move or attack</button>`}${s.own[sel]===p&&s.herd[sel]>0?`<button id="hunt">Hunt bison (+${Math.min(huntYield(id),s.herd[sel])} food)</button>`:''}</div>`;
+    h+=`<div class="row">${moveMode?`<button id="cancelMv">Cancel move</button><span class="muted">${s.phase==='combat'?'Click a ringed space. Red means battle.':'Click a ringed space.'}</span>`:`<button class="go" id="startMv">${s.phase==='combat'?'Move or attack':'Move'}</button>`}${s.phase==='move'&&s.own[sel]===p&&s.herd[sel]>0?`<button id="hunt">Hunt bison (+${Math.min(huntYield(id),s.herd[sel])} food)</button>`:''}</div>`;
   }
   $('terrCard').innerHTML=h;
 }
 function renderBuy(){
-  const p=curP(),pl=s.players[p],ok=canAct()&&!s.battle,opts=terrsOf(p).filter(t=>rallyOK(t.id,p));
+  const p=curP(),pl=s.players[p],ok=canAct()&&!s.battle,pend=KEYS.filter(k=>s.pending[k]>0);
+  const pendHtml=pend.length?`<div class="chips">${pend.map(k=>`<span class="chip row" style="justify-content:space-between">${ico(k)} ${s.pending[k]} ${UI[k].n}${ok&&s.phase==='buy'?`<button data-unbuy="${k}" style="min-height:32px;padding:0 10px">Undo</button>`:''}</span>`).join('')}</div>`:'<p class="muted">Nothing bought yet.</p>';
   if(!ok){$('buyCard').innerHTML=`<h2>Purchase units</h2><p class="muted">Available on your turn.</p>`;return}
-  const def=opts.some(t=>t.id===sel)?sel:(opts[0]||{}).id;
-  let h=`<h2>Purchase units</h2>`;
-  if(!opts.length){$('buyCard').innerHTML=h+'<p class="muted">You hold no towns to place units in.</p>';return}
-  h+=`<label class="muted" for="rally">Place in</label><select id="rally">${opts.map(t=>`<option value="${t.id}" ${t.id===def?'selected':''}>${esc(t.n)}</option>`).join('')}</select>
-  <div class="row" style="margin-top:10px">${KEYS.map(k=>`<button data-buy="${k}" ${pl.sup<UI[k].c?'disabled':''}>${ico(k)} ${UI[k].n} · ${UI[k].c}</button>`).join('')}</div>`;
+  let h='';
+  if(s.phase==='buy'){h=`<h2>Purchase units</h2><p class="muted">They arrive in the Place units phase.</p><div class="row" style="margin-top:6px">${KEYS.map(k=>`<button data-buy="${k}" ${pl.sup<UI[k].c?'disabled':''}>${ico(k)} ${UI[k].n} · ${UI[k].c}</button>`).join('')}</div><h3>Bought this turn</h3>${pendHtml}`}
+  else if(s.phase==='place'){const opts=terrsOf(p).filter(t=>rallyOK(t.id,p)),def=opts.some(t=>t.id===sel)?sel:(opts[0]||{}).id;
+    h=`<h2>Place units</h2>`+(pend.length?(opts.length?`<label class="muted" for="rally">Place in</label><select id="rally">${opts.map(t=>`<option value="${t.id}" ${t.id===def?'selected':''}>${esc(t.n)}</option>`).join('')}</select><div class="chips" style="margin-top:8px">${pend.map(k=>`<span class="chip row" style="justify-content:space-between">${ico(k)} ${s.pending[k]} ${UI[k].n}<button data-place="${k}" class="go" style="min-height:32px;padding:0 10px">Place</button></span>`).join('')}</div><p class="muted">Rafts launch on the water next to the town.</p>`:'<p class="muted">You hold no towns, so new units are lost.</p>'):'<p class="muted">Nothing to place. End your turn when ready.</p>')}
+  else h=`<h2>New units</h2><p class="muted">Waiting for the Place units phase.</p>${pendHtml}`;
   $('buyCard').innerHTML=h;
 }
 function renderScore(){
@@ -421,19 +463,37 @@ function renderScore(){
   let h=`<div class="vp">${[0,1].map(tm=>`<div class="row" style="justify-content:space-between"><b>${sw(TC[tm])} ${TEAMS[tm]}</b><span>${s.vp[tm]} / ${WIN}</span></div><div class="bar"><i style="width:${Math.min(100,s.vp[tm]/WIN*100)}%;background:${TC[tm]}"></i></div>`).join('')}</div>`;
   h+=`<table class="stack"><thead><tr><th>Faction</th><th>Alliance</th><th>Territories</th><th>Units</th><th>IPCs</th><th>Food</th><th>Medicine</th><th>Player</th></tr></thead><tbody>${rows}</tbody></table>`;
   $('score').innerHTML=h;
+  $('reports').innerHTML=(s.reports||[]).length?`<div class="chips">${s.reports.map((R,i)=>`<span class="chip row" style="justify-content:space-between"><span>Round ${R.r} · ${sw(P[R.p].c)} ${esc(P[R.p].n)} attacked ${esc(TI[R.b].n)}: ${R.res==='won'?'won':R.res==='lost'?'lost':R.res==='retreated'?'retreated':'cleared'}</span>${R.rounds.length?`<button data-rep="${i}:0" style="min-height:32px;padding:0 10px">Replay</button>`:''}</span>`).join('')}</div>`:'<p class="muted">No battles yet.</p>';
 }
+let shownRid=null,replay=null;
+function boardSide(title,color,units,tab,dice,cas,dim){
+  const cols=[1,2,3,4].map(v=>{const ks=KEYS.filter(k=>units[k]>0&&tab[k]===v);const dd=(dice||[]).filter(d=>d.c===v);
+    return`<div class="col"><div class="cv">${v}<small>hits on ${v===1?'1':'1–'+v}</small></div>${ks.map(k=>`<div class="u">${ico(k)} ${units[k]}<span>${UI[k].n}</span></div>`).join('')}<div class="dice">${dd.map(d=>`<span class="die" data-v="${d.v}" data-h="${d.h?1:0}">${dim?'·':d.v}</span>`).join('')}</div></div>`}).join('');
+  return`<div class="side"><h3 style="color:${color}">${title}</h3><div class="cols">${cols}</div>${cas&&tot(cas)?`<div class="cas">Casualties: ${uList(cas)}</div>`:''}</div>`}
+function boardHtml(rd,att,def,b){return`<div class="board2">${boardSide(esc(att.n)+' (attacking)',att.c,rd.aU,ATT,rd.af,rd.aCas,false)}${boardSide(esc(def)+' (defending)','var(--ink)',rd.dU,DEF,rd.df,rd.dCas,false)}</div>${rd.notes&&rd.notes.length?`<div class="ev">${rd.notes.map(esc).join(' ')}</div>`:''}`}
+function spin(){const ds=[...$('dlg').querySelectorAll('.die[data-v]')];if(!ds.length)return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){ds.forEach(d=>{d.textContent=d.dataset.v;d.classList.toggle('h',d.dataset.h==='1')});return}
+  ds.forEach(d=>{d.classList.add('spin');d.classList.remove('h')});let n=0;const t=setInterval(()=>{n++;ds.forEach(d=>d.textContent=1+Math.floor(Math.random()*6));if(n>11){clearInterval(t);ds.forEach(d=>{d.classList.remove('spin');d.textContent=d.dataset.v;d.classList.toggle('h',d.dataset.h==='1')})}},65)}
+function defName(b,p){const o=s.own[b];return o>=0&&P[o].team!==P[p].team?P[o].n:WAT(b)?'Boats':'Neutral looters'}
 function renderBattle(){
+  if(replay)return;
   const B=s.battle;if(!B){if(finishMsg){toast(finishMsg);finishMsg=''}if(!dialogFn)$('ov').classList.remove('on');return}
-  const ok=canAct(),dk=defKeys(B.b,B.p),L=B.last;
-  const side=(title,f,hits)=>`<div><h3>${title}</h3>${f?`<div class="dice">${f.map(d=>`<span class="die ${d.h?'h':''}">${d.v}</span>`).join('')}</div><div class="muted">${hits} hit${hits===1?'':'s'}</div>`:''}</div>`;
-  let h=`<h2>Battle for ${esc(TI[B.b].n)}</h2><p class="muted">Round ${B.round+1}. ${esc(P[B.p].n)} attacks from ${esc(TI[B.a].n)}.</p>
-  <div class="vs"><div><b style="color:${P[B.p].c}">${esc(P[B.p].n)}</b><div>${uList(B.u)}</div></div>
-  <div><b>Defenders</b>${dk.map(k=>{const u=s.units[B.b][k];return`<div>${k==='L'?'Neutral':esc(P[k].n)}: ${uList(u)}</div>`}).join('')}</div>
-  ${L?side('Attack dice',L.af,L.aH)+side('Defense dice',L.df,L.dH):''}</div>`;
-  if(L&&L.notes.length)h+=`<div class="ev">${L.notes.map(esc).join(' ')}</div>`;
-  h+=ok?`<div class="row" style="margin-top:12px"><button class="go" id="roll">Roll${B.round?' again':''}</button>${B.round?`<button id="retreat">Retreat to ${esc(TI[B.a].n)}</button>`:''}</div>`:`<p class="muted">Waiting for ${esc(P[B.p].n)} to fight it out.</p>`;
+  const ok=canAct(),A=s.att[B.b];if(!A){s.battle=null;return}
+  const p=A.p,dk=defKeys(B.b,p),L=B.rounds[B.rounds.length-1];
+  const cur={aU:A.u,dU:sumU(dk.map(k=>s.units[B.b][k])),af:[],df:[],aCas:{},dCas:{},notes:[]};
+  let h=`<h2>Battle for ${esc(TI[B.b].n)}</h2><p class="muted">${B.round?`Round ${B.round} result.`:'Ready to roll.'} Each unit rolls one die, placed by the number it hits on.</p>`;
+  h+=boardHtml(L||cur,P[p],defName(B.b,p),B.b);
+  if(L)h+=`<p class="muted">After this round: ${esc(P[p].n)} has ${uList(A.u)}. Defenders have ${uList(cur.dU)}.</p>`;
+  if(ok&&B.need){const pre=cheapest(A.u,B.need);h+=`<div class="ev"><b>Choose ${B.need} casualt${B.need>1?'ies':'y'}.</b> Cheapest units are picked to start.</div>${KEYS.filter(k=>A.u[k]>0).map(k=>`<div class="step"><label for="cs-${k}">${ico(k)} ${UI[k].n} (${A.u[k]})</label><input id="cs-${k}" type="number" min="0" max="${A.u[k]}" value="${pre[k]||0}"></div>`).join('')}<div class="row"><button class="go" id="takeCas">Remove casualties</button></div>`}
+  else if(ok){const origins=Object.keys(A.from);h+=`<div class="row" style="margin-top:12px"><button class="go" id="roll">${B.round?'Roll next round':'Roll the dice'}</button>${B.round?`<select id="retreatTo" style="width:auto">${origins.map(o=>`<option value="${o}">${esc(TI[o].n)}</option>`).join('')}</select><button id="retreat">Retreat</button>`:''}</div>`}
+  else h+=`<p class="muted">${esc(P[p].n)} is rolling. This board updates every few seconds.</p>`;
   $('dlg').innerHTML=h;$('ov').classList.add('on');
+  if(L&&B.rid!==shownRid){shownRid=B.rid;spin()}
 }
+function showReplay(i,ri){const R=s.reports[i];if(!R)return;replay={i,ri};const rd=R.rounds[ri];
+  dialogFn=()=>{};$('dlg').innerHTML=`<h2>Battle for ${esc(TI[R.b].n)}</h2><p class="muted">Round ${s.round>R.r?R.r:R.r} · ${esc(P[R.p].n)} attacked · round ${ri+1} of ${R.rounds.length}. Result: ${R.res==='won'?'attacker won':R.res==='lost'?'attack failed':R.res==='retreated'?'attacker retreated':'cleared by aircraft'}.</p>`+
+  (rd?boardHtml(rd,P[R.p],defName(R.b,R.p),R.b):'<p>No dice were rolled.</p>')+`<div class="row" style="margin-top:12px">${rd&&ri+1<R.rounds.length?`<button class="go" data-rep="${i}:${ri+1}">Next round</button>`:''}<button id="closeRep">Close</button></div>`;
+  $('ov').classList.add('on');if(rd)spin()}
 function render(){if(!s)return;renderStatus();renderMap();renderTurn();renderTerr();renderBuy();renderGamble();renderScore();if(!dialogFn)renderBattle()}
 let tt;function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',2800)}
 function ask(html,yes,fn){dialogFn=fn;$('dlg').innerHTML=html+`<div class="row" style="margin-top:14px"><button class="go" id="dYes">${yes}</button><button id="dNo">Cancel</button></div>`;$('ov').classList.add('on')}
@@ -451,7 +511,7 @@ function commit(ended){render();if(!GM||!canAct()&&!ended)return;const snap=JSON
   saving=saving.then(async()=>{try{const b=JSON.parse(snap);b.version=VER;const r=await api('/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});VER=r.version;
     if(ended)toast(r.emailed==='everyone'?'Game over. Everyone has been emailed.':r.emailed?`Turn saved. ${r.emailed} has been emailed.`:'Turn saved, but the email to the next player failed. Use Remind them.')}
     catch(e){toast(e.message);if(e.status===409||e.status===403)await refresh(true)}})}
-async function refresh(force){if(!GID)return;try{const j=await api(force?'':`?since=${VER}`);if(j.unchanged)return;GM=j;ME=j.me;HOST=j.host;VER=j.version;s=j.state;document.title=`${j.name} · Last Costco Standing`;render()}catch(e){if(!s){$('setupBand').hidden=false;$('setupBand').innerHTML=`<div class="card"><h2>Can't open this game</h2><p>${esc(e.message)}</p></div>`;newGame();render()}}}
+async function refresh(force){if(!GID)return;try{const j=await api(force?'':`?since=${VER}`);if(j.unchanged)return;GM=j;ME=j.me;HOST=j.host;VER=j.version;s=norm(j.state);document.title=`${j.name} · Last Costco Standing`;render()}catch(e){if(!s){$('setupBand').hidden=false;$('setupBand').innerHTML=`<div class="card"><h2>Can't open this game</h2><p>${esc(e.message)}</p></div>`;newGame();render()}}}
 function setupForm(){const b=$('setupBand');b.hidden=false;
   b.innerHTML=`<div class="card"><h2>Start a game</h2><p class="muted">Fill in who plays each faction. Everyone gets an email with their private link, and the first player is told it's their move.</p>
   <div class="grid"><div><label for="gName">Game name</label><input id="gName" value="Last Costco Standing"></div><div><label for="gKey">Host key</label><input id="gKey" type="password" autocomplete="off"></div></div>
@@ -473,13 +533,22 @@ document.addEventListener('click',e=>{const id=e.target.id,d=e.target.dataset;if
   if(id==='startMv'){moveMode=true;renderMap();renderTerr()}
   else if(id==='cancelMv'){moveMode=false;render()}
   else if(id==='hunt')hunt(sel);
+  else if(id==='endTurn'&&KEYS.some(k=>s.pending[k]>0)&&terrsOf(curP()).some(t=>rallyOK(t.id,curP())))toast('Place your new units first.');
   else if(id==='endTurn')ask(`<h2>End your turn?</h2><p>You'll collect income and feed your people. Then the next player gets an email.</p>`,'End turn',()=>{s.prevTurnSeq=s.turnSeq;endTurn();commit(true)});
   else if(id==='nudge')api('/nudge',{method:'POST'}).then(r=>toast(r.emailed?`Reminder sent to ${r.emailed}.`:'The reminder email failed.')).catch(e=>toast(e.message));
   else if(id==='createGame')createGame();
   else if(d.g)gamble(d.g);
   else if(id==='roll')battleRound();
-  else if(id==='retreat')retreat();
-  else if(d.buy)buy(d.buy,$('rally').value);
+  else if(id==='retreat')retreat($('retreatTo').value);
+  else if(id==='takeCas'){const c={};KEYS.forEach(k=>{const e=$('cs-'+k);if(e)c[k]=Math.max(0,parseInt(e.value)||0)});takeCasualties(c)}
+  else if(id==='nextPhase')nextPhase();
+  else if(id==='callOff')callOff(sel);
+  else if(d.fight)openBattle(d.fight);
+  else if(d.unbuy)unbuy(d.unbuy);
+  else if(d.place)place(d.place,$('rally').value);
+  else if(d.rep){const[a,b]=d.rep.split(':').map(Number);showReplay(a,b)}
+  else if(id==='closeRep'){replay=null;dialogFn=null;$('ov').classList.remove('on');renderBattle()}
+  else if(d.buy)buy(d.buy);
   else if(id==='dYes'){const f=dialogFn;dialogFn=null;$('ov').classList.remove('on');f&&f()}
   else if(id==='dNo'){dialogFn=null;$('ov').classList.remove('on');renderBattle()}
 });
@@ -487,7 +556,7 @@ document.addEventListener('change',e=>{if(!s)return;if(e.target.id==='medic'){s.
 document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('mv-')){pick[e.target.id.slice(3)]=Math.max(0,parseInt(e.target.value)||0);if(moveMode)renderMap()}});
 
 /* ---------- start ---------- */
-buildCells();$('unitTable').innerHTML=`<thead><tr><th>Unit</th><th>Cost</th><th>Att</th><th>Def</th><th>Move</th><th>Notes</th></tr></thead><tbody>${UT.map(u=>`<tr><td data-l="Unit">${ico(u.k)} ${u.n}</td><td class="n" data-l="Cost">${u.c}</td><td class="n" data-l="Att">${u.a}</td><td class="n" data-l="Def">${u.d}</td><td class="n" data-l="Move">${u.m}</td><td data-l="Notes">${u.note}</td></tr>`).join('')}</tbody>`;if(GID){refresh(true);setInterval(()=>{if(!canAct()&&!document.hidden)refresh(false)},15000)}else{newGame();render();setupForm()}
+buildCells();$('unitTable').innerHTML=`<thead><tr><th>Unit</th><th>Cost</th><th>Att</th><th>Def</th><th>Move</th><th>Notes</th></tr></thead><tbody>${UT.map(u=>`<tr><td data-l="Unit">${ico(u.k)} ${u.n}</td><td class="n" data-l="Cost">${u.c}</td><td class="n" data-l="Att">${u.a}</td><td class="n" data-l="Def">${u.d}</td><td class="n" data-l="Move">${u.m}</td><td data-l="Notes">${u.note}</td></tr>`).join('')}</tbody>`;if(GID){refresh(true);setInterval(()=>{if(!canAct()&&!document.hidden)refresh(false)},5000)}else{newGame();render();setupForm()}
 }
 </script>
 </body></html>
