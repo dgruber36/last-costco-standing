@@ -42,7 +42,7 @@ button.go{background:var(--acc);border-color:var(--acc);color:#fff}
 <style>
 .main{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-top:0}
 .board{align-self:start;background:var(--paper);border-radius:14px;border:1px solid var(--line);box-shadow:0 18px 40px -24px #000a;overflow:hidden;position:relative}
-.board>svg{display:block;width:100%;height:auto}.legend{display:flex;flex-wrap:wrap;gap:6px 20px;padding:10px 16px;border-top:1px solid var(--line);font-size:14px;background:var(--panel)}.legend span{display:inline-flex;align-items:center;gap:8px}
+.board>svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}.legend{display:flex;flex-wrap:wrap;gap:6px 20px;padding:10px 16px;border-top:1px solid var(--line);font-size:14px;background:var(--panel)}.legend span{display:inline-flex;align-items:center;gap:8px}
 .side{display:grid;gap:14px;align-content:start;grid-template-columns:repeat(auto-fit,minmax(255px,1fr))}
 @media(min-width:1700px){.main{grid-template-columns:minmax(0,1fr) 380px}.side{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
@@ -208,7 +208,7 @@ const huntYield=i=>KEYS.reduce((a,k)=>a+(UI[k].air||UI[k].wat?0:(i[k]||0)*(k==='
 const WIN=60,DRAW={sup:3,med:1,food:4};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let pick={},s=null,sel=null,moveMode=false,dialogFn=null,GM=null,ME=null,HOST=false,VER=0,saving=Promise.resolve(),dirty=false;const GID=(location.pathname.match(/^\/g\/([a-z0-9]{10})/)||[])[1],TOK=new URLSearchParams(location.search).get('t')||'';
+let drag=null,noClick=0,pick={},s=null,sel=null,moveMode=false,dialogFn=null,GM=null,ME=null,HOST=false,VER=0,saving=Promise.resolve(),dirty=false;const GID=(location.pathname.match(/^\/g\/([a-z0-9]{10})/)||[])[1],TOK=new URLSearchParams(location.search).get('t')||'';
 
 function newGame(){
   const g={v:2,round:1,cur:0,players:P.map(()=>({sup:10,food:6,med:2,medic:true,who:'',email:'',alive:true})),own:{},units:{},herd:{},stock:{},moved:{},vp:[0,0],event:null,blizzard:false,battle:null,winner:null,log:[]};
@@ -371,15 +371,16 @@ function renderGamble(){
   <h3>Black market meds</h3><div class="row"><button data-g="meds" ${pl.sup<4?'disabled':''}>Buy for 4 IPCs</button></div><p class="muted">4-5 get 3 medicine, 6 get 5, otherwise scammed.</p>
   <h3>Bribe the looters</h3>${bt.length?`<div class="row"><select id="bribeT" style="flex:1">${bt.map(t=>`<option value="${t.id}">${esc(t.n)} (${s.units[t.id].L.s} looters)</option>`).join('')}</select><button data-g="bribe" ${pl.sup<3?'disabled':''}>Pay 3 IPCs</button></div>`:'<p class="muted">No neutral ground next to yours.</p>'}<p class="muted">3-5 one leaves, 6 two leave.</p>`;
 }
+const canMove=()=>canAct()&&!s.battle&&(s.phase==='combat'||s.phase==='move');
 function canAct(){return !!s&&!!GM&&s.winner==null&&(HOST||ME===curP())}
 
 /* ---------- rendering ---------- */
 const W=1300,H=1060;let cellPaths=null;
 function buildCells(){try{if(window.d3&&d3.Delaunay){const v=d3.Delaunay.from(LAND.map(t=>[t.x,t.y])).voronoi([0,0,W,H]);cellPaths=LAND.map((t,i)=>v.renderCell(i))}}catch(e){cellPaths=null}}
 function renderMap(){
-  const p=s?curP():0;let hi=new Set();const mv=moveMode&&sel?counts():null;if(mv){hi=reach(sel,p,mv);if(s.phase==='move')hi=new Set([...hi].filter(t=>!hostile(t,p)&&(WAT(t)||s.own[t]>=0&&P[s.own[t]].team===P[p].team)))}
+  const p=s?curP():0;let hi=new Set();const src=drag&&drag.on?drag.t:sel,mv=drag&&drag.on?drag.c:moveMode&&sel?counts():null;if(mv){hi=reach(src,p,mv);if(s.phase==='move')hi=new Set([...hi].filter(t=>!hostile(t,p)&&(WAT(t)||s.own[t]>=0&&P[s.own[t]].team===P[p].team)))}
   const tint=t=>{const o=s.own[t.id];return o>=0?P[o].c:'transparent'};
-  let h=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Game map"><defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="10" stroke="var(--line)" stroke-width="2" opacity=".5"/></pattern></defs>`;
+  let h=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Game map" style="touch-action:${canMove()?'none':'auto'}"><defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="10" stroke="var(--line)" stroke-width="2" opacity=".5"/></pattern></defs>`;
   if(cellPaths)h+=LAND.map((t,i)=>`<path class="cell" data-t="${t.id}" d="${cellPaths[i]}" fill="${tint(t)}" fill-opacity="${s.own[t.id]>=0?.34:0}" stroke="var(--ink)" stroke-opacity=".45" stroke-width="2.5" stroke-linejoin="round" style="cursor:pointer"/>`).join('')+(sel&&!WAT(sel)&&cellPaths?`<path d="${cellPaths[LAND.findIndex(t=>t.id===sel)]}" fill="none" stroke="var(--acc)" stroke-width="5" pointer-events="none"/>`:'')+LAND.map((t,i)=>hi.has(t.id)?`<path d="${cellPaths[i]}" fill="${hostile(t.id,p)?'var(--bad)':'var(--acc)'}" fill-opacity=".18" pointer-events="none"/>`:'').join('');
   h+=`<g transform="scale(1.3)"><rect x="355" y="440" width="420" height="265" rx="24" fill="url(#hatch)" stroke="#5f7a45" stroke-width="3" stroke-dasharray="10 6"/><text x="368" y="698" text-anchor="start" font-family="Big Shoulders Display" font-weight="900" font-size="22" fill="#5f7a45" opacity=".9">YELLOWSTONE</text>`;
   h+=RIVERS.map(d=>`<path d="${d}" fill="none" stroke="#4f8cc4" stroke-width="10" stroke-opacity=".5" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
@@ -393,13 +394,13 @@ function renderMap(){
     h+=t.w?`<ellipse cx="${t.x}" cy="${t.y}" rx="30" ry="22" fill="#4f8cc4" stroke="${isSel?'var(--acc)':'#2f6a9e'}" stroke-width="${isSel?6:2}"/><path d="M${t.x-16} ${t.y+12}q4 -4 8 0t8 0t8 0t8 0" stroke="#fff" stroke-opacity=".7" fill="none" stroke-width="2"/>`:`<circle cx="${t.x}" cy="${t.y}" r="40" fill="${fill}" stroke="${isSel?'var(--acc)':'var(--ink)'}" stroke-width="${isSel?6:2}"/>`;
     const u=Object.keys(s.units[t.id]).filter(k=>tot(s.units[t.id][k]));
     h+=`<title>${esc(t.n)}${u.length?': '+u.map(k=>(k==='L'?'Neutral':P[k].n)+' '+KEYS.filter(x=>s.units[t.id][k][x]>0).map(x=>s.units[t.id][k][x]+' '+UI[x].n).join(', ')).join('; '):''}</title>`;
-    const rows=[];u.forEach(k=>{const st=s.units[t.id][k],pc=[];KEYS.forEach(x=>{for(let n=0;n<(st[x]||0);n++)pc.push(x)});const c=k==='L'?'#55594e':P[k].c,max=18;
-      const show=pc.length>max?pc.slice(0,max-1):pc;for(let r=0;r<show.length;r+=6)rows.push({c,pcs:show.slice(r,r+6)});if(pc.length>max)rows[rows.length-1].more=pc.length-max+1});
+    const mine=canMove(),rows=[];u.forEach(k=>{const st=s.units[t.id][k],pc=[],fl=[],own=mine&&+k===p,id=own?idle(t.id,p):null;KEYS.forEach(x=>{for(let n=0;n<(st[x]||0);n++){pc.push(x);fl.push(own?(n<id[x]?1:-1):0)}});const c=k==='L'?'#55594e':P[k].c,max=18;
+      const show=pc.length>max?pc.slice(0,max-1):pc;for(let r=0;r<show.length;r+=6)rows.push({c,pcs:show.slice(r,r+6),fl:fl.slice(r,r+6)});if(pc.length>max)rows[rows.length-1].more=pc.length-max+1});
     if(s.att&&s.att[t.id]){const A=s.att[t.id],pc=[];KEYS.forEach(x=>{for(let n=0;n<(A.u[x]||0);n++)pc.push(x)});for(let r=0;r<pc.length;r+=6)rows.push({c:P[A.p].c,pcs:pc.slice(r,r+6),atk:1})}
     const PS=22,gh=rows.length*(PS+3)-3,top=t.y-gh/2;
     if(s.att&&s.att[t.id])h+=`<circle cx="${t.x}" cy="${t.y}" r="${Math.max(52,gh/2+14)}" fill="none" stroke="var(--bad)" stroke-width="4" stroke-dasharray="10 6"/>`;
     rows.forEach((r,ri)=>{const n=r.pcs.length+(r.more?1:0),w=n*(PS+3)-3,x0=t.x-w/2,y=top+ri*(PS+3);
-      r.pcs.forEach((x,j)=>{const px=x0+j*(PS+3);h+=`<rect x="${px}" y="${y}" width="${PS}" height="${PS}" rx="5" fill="${r.c}" stroke="${r.atk?'var(--bad)':'#fff'}" stroke-width="${r.atk?3:1.6}"/><use href="#i-${x}" x="${px+3}" y="${y+3}" width="16" height="16" style="color:#fff"/>`});
+      r.pcs.forEach((x,j)=>{const px=x0+j*(PS+3),f=r.fl?r.fl[j]:0;h+=`<g${f===1?` class="pc" data-pt="${t.id}" data-pk="${x}" style="cursor:grab"`:''}${f===-1?' opacity=".45"':''}><rect x="${px}" y="${y}" width="${PS}" height="${PS}" rx="5" fill="${r.c}" stroke="${r.atk?'var(--bad)':'#fff'}" stroke-width="${r.atk?3:1.6}"/><use href="#i-${x}" x="${px+3}" y="${y+3}" width="16" height="16" style="color:#fff"/></g>`});
       if(r.more){const px=x0+r.pcs.length*(PS+3);h+=`<rect x="${px}" y="${y}" width="${PS}" height="${PS}" rx="5" fill="${r.c}" stroke="#fff" stroke-width="1.6"/><text x="${px+PS/2}" y="${y+15}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">+${r.more}</text>`}});
     const ly=t.y+Math.max(t.w?44:(t.cc?72:62),gh/2+22);
     const sub=[t.bison?`bison ${s.herd[t.id]}`:'',t.med?'+1 med':'',t.w?`fish +${t.fish}`:''].filter(Boolean).join(' · ');
@@ -421,8 +422,8 @@ function renderTurn(){
   let h=`<h2 style="color:${P[p].c}">${esc(P[p].n)}</h2><div class="muted">${TEAMS[P[p].team]} · ${esc(seatName(p))}</div>
   <div class="res"><div><b>${pl.sup}</b><span>IPCs</span></div><div><b>${pl.food}</b><span>food (eats ${need})</span></div><div><b>${pl.med}</b><span>medicine</span></div></div>
   <ol class="phases">${PH.map((x,j)=>`<li class="${j<i?'done':j===i?'now':''}">${PHN[x]}</li>`).join('')}</ol>`;
-  const tip={buy:'Buy units and take your one gamble. New units arrive in the last phase.',combat:'Move units into enemy or neutral ground to attack. Several stacks can join one attack. Empty enemy ground is captured right away.',
-    battles:'Fight each battle on the battle board.',move:'Move units that haven\'t moved yet into friendly ground, and hunt bison.',place:'Put the units you bought into towns you hold, then end your turn.'}[s.phase];
+  const tip={buy:'Buy units and take your one gamble. New units arrive in the last phase.',combat:'Drag pieces on the map, or use the territory panel. Move units into enemy or neutral ground to attack. Several stacks can join one attack. Empty enemy ground is captured right away.',
+    battles:'Fight each battle on the battle board.',move:'Drag pieces on the map to move units that haven\'t moved yet into friendly ground, and hunt bison. Faded pieces have already moved.',place:'Put the units you bought into towns you hold, then end your turn.'}[s.phase];
   h+=`<p class="muted" style="margin:6px 0">${tip}</p>`;
   if(s.event)h+=`<div class="ev"><b>${esc(s.event.n)}.</b> ${esc(s.event.t)}</div>`;
   if(s.phase==='battles'&&Object.keys(s.att).length)h+=`<h3>Battles to fight</h3><div class="chips">${Object.keys(s.att).map(b=>`<span class="chip row" style="justify-content:space-between">${esc(TI[b].n)}${ok?`<button data-fight="${b}" class="go" style="min-height:36px">Fight</button>`:''}</span>`).join('')}</div>`;
@@ -443,7 +444,7 @@ function renderTerr(){
   const id=idle(sel,p);
   if(ok&&tot(id)&&(s.phase==='combat'||s.phase==='move')){
     h+=`<h3>Your units that can move</h3>${KEYS.filter(k=>id[k]).map(k=>`<div class="step"><label for="mv-${k}">${ico(k)} ${UI[k].n} (${id[k]}${WAT(sel)&&k!=='ky'&&k!=='rf'?' aboard':''})</label><input id="mv-${k}" type="number" min="0" max="${id[k]}" value="${Math.min(id[k],pick[k]??id[k])}" inputmode="numeric"></div>`).join('')}`;
-    h+=`<div class="row">${moveMode?`<button id="cancelMv">Cancel move</button><span class="muted">${s.phase==='combat'?'Click a ringed space. Red means battle.':'Click a ringed space.'}</span>`:`<button class="go" id="startMv">${s.phase==='combat'?'Move or attack':'Move'}</button>`}${s.phase==='move'&&s.own[sel]===p&&s.herd[sel]>0?`<button id="hunt">Hunt bison (+${Math.min(huntYield(id),s.herd[sel])} food)</button>`:''}</div>`;
+    h+=`<div class="row">${moveMode?`<button id="cancelMv">Cancel move</button><span class="muted">${s.phase==='combat'?'Click a ringed space. Red means battle.':'Click a ringed space.'} You can also drag pieces on the map.</span>`:`<button class="go" id="startMv">${s.phase==='combat'?'Move or attack':'Move'}</button>`}${s.phase==='move'&&s.own[sel]===p&&s.herd[sel]>0?`<button id="hunt">Hunt bison (+${Math.min(huntYield(id),s.herd[sel])} food)</button>`:''}</div>`;
   }
   $('terrCard').innerHTML=h;
 }
@@ -525,7 +526,20 @@ async function createGame(){const players=P.map((x,i)=>({name:$('pn'+i).value.tr
 
 
 /* ---------- events ---------- */
-$('board').addEventListener('click',e=>{const g=e.target.closest('.node,.cell');if(!g||!s)return;const t=g.dataset.t;
+function svgPt(e){const svg=$('board').querySelector('svg'),pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
+function dropTarget(e){const el=document.elementFromPoint(e.clientX,e.clientY);const g=el&&el.closest('.node,.cell');return g?g.dataset.t:null}
+$('board').addEventListener('pointerdown',e=>{if(!s||!canMove()||e.button>0)return;const p=curP(),pc=e.target.closest('.pc'),nd=e.target.closest('.node');let t,c;
+  if(pc){t=pc.dataset.pt;const k=pc.dataset.pk;if(!(idle(t,p)[k]>0))return;c={[k]:1}}
+  else if(nd){t=nd.dataset.t;const id=idle(t,p);if(!tot(id))return;c=sel===t&&$('mv-'+KEYS.find(k=>id[k]))?counts():id;if(!tot(c))return}else return;
+  drag={t,c,x0:e.clientX,y0:e.clientY,on:false}});
+window.addEventListener('pointermove',e=>{if(!drag)return;if(!drag.on){if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<7)return;drag.on=true;moveMode=false;renderMap();
+    const svg=$('board').querySelector('svg'),g=document.createElementNS('http://www.w3.org/2000/svg','g'),ks=KEYS.filter(k=>drag.c[k]>0),p=curP();g.id='ghost';g.setAttribute('pointer-events','none');
+    g.innerHTML=ks.map((k,j)=>`<rect x="${j*30-ks.length*15}" y="-15" width="28" height="28" rx="6" fill="${P[p].c}" stroke="#fff" stroke-width="2"/><use href="#i-${k}" x="${j*30-ks.length*15+5}" y="-10" width="18" height="18" style="color:#fff"/>`).join('')+`<text x="0" y="32" text-anchor="middle" font-weight="700" font-size="16" fill="var(--ink)" stroke="var(--paper)" stroke-width="4" paint-order="stroke">${tot(drag.c)} unit${tot(drag.c)>1?'s':''}</text>`;svg.appendChild(g)}
+  const q=svgPt(e),g=$('ghost');if(g)g.setAttribute('transform',`translate(${q.x},${q.y})`);e.preventDefault()},{passive:false});
+function endDrag(e,cancel){if(!drag)return;const d=drag;drag=null;if(!d.on)return;noClick=Date.now();const b=cancel?null:dropTarget(e);
+  if(b&&b!==d.t&&reach(d.t,curP(),d.c).has(b)){sel=d.t;doMove(d.t,b,d.c)}else{if(b&&b!==d.t)toast("Those units can't reach there.");render()}}
+window.addEventListener('pointerup',e=>endDrag(e,false));window.addEventListener('pointercancel',e=>endDrag(e,true));
+$('board').addEventListener('click',e=>{if(Date.now()-noClick<300)return;const g=e.target.closest('.node,.cell');if(!g||!s)return;const t=g.dataset.t;
   if(moveMode&&sel&&t!==sel){const c=counts();if(reach(sel,curP(),c).has(t))return doMove(sel,t,counts());moveMode=false}
   if(sel!==t)pick={};sel=t;render()});
 $('board').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('.node');if(g){e.preventDefault();g.dispatchEvent(new MouseEvent('click',{bubbles:true}))}}if(e.key==='Escape'){moveMode=false;render()}});
