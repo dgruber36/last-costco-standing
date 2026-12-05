@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last Costco Standing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rugged board game for friends, wry and tactile
+   IDEA: a laminated Forest Service map of Greater Yellowstone, marked up with grease pencil after the collapse
+   PICTURE: the map board itself, roads between towns, park boundary, faction tokens and unit chips
+   COLOUR+TYPE: ash-olive table, sage map paper, hazard orange accent; Big Shoulders Display + Barlow
+   LAYOUT: board left, command panel right, scoreboard and log below; stacks under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#d6dacb,#141712);--panel:light-dark(#f5f6ef,#1f241c);--ink:light-dark(#1a1e17,#e7eadf);--mute:light-dark(#5b6352,#9ca592);--paper:light-dark(#e6ead6,#283023);--park:light-dark(#d3dcc0,#2f3a28);--line:light-dark(#a3ab92,#4d5843);--acc:#e2661b;--bad:#c2372c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Big Shoulders Display",Impact,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700}
+button:hover:not(:disabled){border-color:var(--acc)}button:disabled{opacity:.45;cursor:not-allowed}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{padding:clamp(16px,3vw,40px) max(4vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between;padding-bottom:6px}
+.top h1{font-size:clamp(34px,5vw,52px);font-weight:900}
+.top p{margin:2px 0 0;color:var(--mute)}
+.status{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:600;white-space:nowrap}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block;flex:none}
+</style>
+<header class="band top">
+  <div><h1>Last Costco Standing</h1><p>Five players, two alliances, one warehouse full of rotisserie chickens, and the bison of Yellowstone.</p></div>
+  <div class="status" id="status"><span class="pill">Loading the board…</span></div>
+</header>
+<style>.setup{padding-top:0;padding-bottom:12px}.setup .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:10px 0}
+.setup label{display:block;font-size:14px;color:var(--mute);margin-bottom:3px}.setup input{width:100%;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+.setup .pl{background:var(--bg);border-radius:10px;padding:10px;display:grid;gap:6px}.links{display:grid;gap:8px;margin-top:10px}.links code{display:block;background:var(--bg);padding:8px;border-radius:6px;font-size:13px}</style>
+<section class="band setup" id="setupBand" hidden></section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-top:0}
+.board{align-self:start;background:var(--paper);border-radius:14px;border:1px solid var(--line);box-shadow:0 18px 40px -24px #000a;overflow:hidden;position:relative}
+.board>svg{display:block;width:100%;height:auto}.legend{display:flex;flex-wrap:wrap;gap:6px 20px;padding:10px 16px;border-top:1px solid var(--line);font-size:14px;background:var(--panel)}.legend span{display:inline-flex;align-items:center;gap:8px}
+.side{display:grid;gap:14px;align-content:start;grid-template-columns:repeat(auto-fit,minmax(255px,1fr))}
+@media(min-width:1700px){.main{grid-template-columns:minmax(0,1fr) 380px}.side{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{font-size:26px;margin-bottom:6px}.card h3{font-size:19px;margin:10px 0 6px}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.res div{background:var(--bg);border-radius:8px;padding:6px 8px}.res b{display:block;font-size:24px;font-family:"Big Shoulders Display",sans-serif}
+.res span{font-size:13px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.muted{color:var(--mute);font-size:14px}
+.ev{border-left:4px solid var(--acc);padding:6px 10px;background:var(--bg);border-radius:6px;font-size:15px;margin-top:8px}
+.step{display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:6px 10px;align-items:center;margin:6px 0}
+.step input{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px}
+select{height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 8px;width:100%}
+.chips{display:grid;gap:6px;margin:4px 0}.chip{display:block;padding:5px 8px;border-radius:6px;background:var(--bg);font-size:14px}
+label.tog{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:8px;cursor:pointer}
+
+</style>
+<main class="band main">
+  <div class="board" id="board" aria-label="Map of Greater Yellowstone"></div>
+  <aside class="side">
+    <section class="card" id="turnCard"></section>
+    <section class="card" id="terrCard"></section>
+    <section class="card" id="buyCard"></section>
+    <section class="card" id="gambleCard"></section>
+  </aside>
+</main>
+
+<style>
+.lower{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-top:0}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.n{text-align:right;font-variant-numeric:tabular-nums}th{font-size:13px;color:var(--mute);font-weight:600}
+.vp{margin:12px 0 4px}.bar{height:14px;background:var(--bg);border-radius:7px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%}
+.pin{width:100%;min-width:110px;height:36px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:15px}
+.log{max-height:360px;overflow:auto;font-size:14px;display:grid;gap:4px}.log div{padding:4px 0;border-bottom:1px dashed var(--line)}
+.log em{font-style:normal;color:var(--mute);margin-right:6px}
+@media(max-width:900px){.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em}}
+</style>
+<section class="band lower">
+  <div class="card"><h2>The factions</h2><div id="score"></div></div>
+</section>
+
+<style>
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;padding-top:0}
+@media(max-width:600px){.rules .card[style]{grid-column:auto!important}}
+.ico{width:18px;height:18px;vertical-align:-3px;color:var(--ink)}
+.rules .card p,.rules .card li{font-size:15px;margin:4px 0}.rules ul{padding-left:18px;margin:4px 0}
+textarea{width:100%;min-height:90px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px;font-size:13px;font-family:ui-monospace,monospace}
+</style>
+<section class="band rules">
+  <div class="card"><h2>Your turn</h2><ol style="padding-left:20px;margin:4px 0">
+    <li><b>Purchase units</b> with IPCs. They're placed in a town you hold and can't move until next turn.</li>
+    <li><b>Move and attack.</b> Moving into enemy or neutral territory starts a battle.</li>
+    <li><b>Hunt bison</b> with land units that haven't moved. Each land unit brings back 1 food, the Ram brings 2.</li>
+    <li><b>End turn</b> to collect income.</li></ol></div>
+  <div class="card" style="grid-column:span 2"><h2>Units</h2><table class="stack" id="unitTable"></table>
+    <p class="muted">Roll a die per unit. A roll at or under its number is a hit. Cheapest units die first. Neutral forces fight like climbers.</p></div>
+  <div class="card"><h2>Rivers and lakes</h2><ul>
+    <li><b>Kayakers</b> paddle 2 water spaces, or move 1 on land, and can land on any shore.</li>
+    <li><b>Rafters</b> stay on water, fight like a destroyer, and carry 2 land units each. Land units board from the shore if there's a seat, ride along when the raft moves, then unload onto any shore that turn or the next. Unloading into enemy ground is an amphibious attack.</li>
+    <li>Aircraft can attack boats on water but can't hold it. Rafts launch on water next to a town you hold.</li>
+    <li><b>Bridges:</b> land units can't cross a bridge while enemy boats sit on that river.</li>
+    <li>Boats on water catch food each turn (rivers 1, lakes 2), and held water scores 1 point a round.</li></ul></div>
+  <div class="card"><h2>Gambles</h2><p>Once per turn you can roll the dice on one gamble:</p><ul>
+    <li><b>Poker night:</b> bet up to 10 IPCs.</li><li><b>Poaching:</b> steal bison from a herd next to your ground that you don't hold.</li>
+    <li><b>Black market meds:</b> 4 IPCs for a shot at medicine.</li><li><b>Bribe the looters:</b> 3 IPCs to thin out neutral defenders next door.</li></ul><p class="muted">Results show up in the turn email, so everyone sees who got lucky.</p></div>
+  <div class="card"><h2>Income, food, medicine</h2><ul>
+    <li><b>Income:</b> each territory pays its IPC value. A Costco pays 3 extra IPCs, 4 food and 1 medicine until it's empty.</li>
+    <li><b>Food:</b> every 3 units eat 1 food a turn. Short on food, you lose a unit for each one missing.</li>
+    <li><b>Medicine:</b> in battle, spend 1 per round to cancel one hit. It also stops outbreaks.</li>
+    <li><b>Bison</b> regrow 25% a round. Hunt a herd to zero and it barely recovers.</li></ul></div>
+  <div class="card"><h2>Winning</h2><p>After each round, each alliance scores 1 point per territory or waterway and 3 per Costco. First to <b>100</b> wins, or eliminate the other alliance.</p>
+    <p class="muted">Valley Alliance: 3 players, next to the Bozeman Costco. Iron Caravan: 2 players, starts with two Costcos. Turns alternate between alliances.</p></div>
+  <div class="card" style="grid-column:span 2"><h2>Playing by email</h2><ul>
+    <li>When it's your move, you get an email with your private link. That link is your login, so don't forward it.</li>
+    <li>Play your turn and click End turn. The game saves and emails the next player on its own.</li>
+    <li>Turn order alternates between alliances: Gallatin, Magic City, Paradise, Snake River, Big Sky.</li>
+    <li>Someone slow? Anyone can click "Remind them" on their link, once an hour.</li>
+    <li>You can open your link any time to watch the board. It refreshes by itself.</li></ul></div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.ov.on{display:flex}.dlg{background:var(--panel);border-radius:14px;max-width:560px;width:100%;padding:20px;border:2px solid var(--acc);max-height:92vh;overflow:auto}
+.dlg h2{font-size:32px}.vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:12px 0}
+.dice{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.die{width:26px;height:26px;border-radius:5px;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--bg);border:1px solid var(--line)}
+.die.h{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;font-weight:700;text-decoration:none;border:1px solid var(--acc)}.btn.go{background:var(--acc);color:#fff}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;z-index:10;max-width:92vw}
+</style>
+<div class="ov" id="ov"><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-ky" viewBox="0 0 16 16"><path d="M1 10.5 Q8 13.5 15 10.5 Q8 8.5 1 10.5Z" fill="currentColor"/><path d="M4 3 L12 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="7" r="1.8" fill="currentColor"/></symbol>
+<symbol id="i-s" viewBox="0 0 16 16"><path d="M1 15 L7 3 L10 8 L12 6 L15 15Z" fill="currentColor"/><path d="M7 3 L5 12" stroke="#0006" stroke-width="1"/></symbol>
+<symbol id="i-h" viewBox="0 0 16 16"><circle cx="10" cy="3" r="2" fill="currentColor"/><path d="M9.5 5 L7 10 L10 11 M7 10 L4 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M1 12 L15 15 M1 14 L13 16" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-fd" viewBox="0 0 16 16"><path d="M1 11 V9 L3 8.5 L5 5.5 H10.5 L13 8.5 L15 9 V11Z" fill="currentColor"/><circle cx="4.5" cy="11.5" r="1.8" fill="currentColor" stroke="#0006"/><circle cx="11.5" cy="11.5" r="1.8" fill="currentColor" stroke="#0006"/></symbol>
+<symbol id="i-t-old" viewBox="0 0 16 16"><path d="M1 11 V7 H6 V4 H10 L11.5 7 H15 V11Z" fill="currentColor"/><circle cx="4" cy="11.5" r="2" fill="currentColor" stroke="#0006"/><circle cx="12" cy="11.5" r="2" fill="currentColor" stroke="#0006"/></symbol>
+<symbol id="i-rm" viewBox="0 0 16 16"><path d="M0.5 11 V6 H5.5 V2.5 H10 L11.5 6 H15.5 V11Z" fill="currentColor"/><circle cx="3.5" cy="12" r="2.2" fill="currentColor" stroke="#0006"/><circle cx="10" cy="12" r="2.2" fill="currentColor" stroke="#0006"/><circle cx="13.6" cy="12" r="2.2" fill="currentColor" stroke="#0006"/></symbol>
+<symbol id="i-pg" viewBox="0 0 16 16"><path d="M1 6 Q8 -1 15 6 Q8 2.5 1 6Z" fill="currentColor"/><path d="M2 6 L8 12 L14 6" stroke="currentColor" stroke-width=".9" fill="none"/><circle cx="8" cy="13" r="2" fill="currentColor"/></symbol>
+<symbol id="i-sc" viewBox="0 0 16 16"><path d="M1 6.5 H15 V8 H1Z M6 4.5 H10 L11 11 H5Z M3 12.5 H13" fill="currentColor" stroke="currentColor" stroke-width=".8"/><circle cx="8" cy="5" r="1.4" fill="#0006"/></symbol>
+<symbol id="i-rf" viewBox="0 0 16 16"><rect x="1" y="9" width="14" height="4" rx="2" fill="currentColor"/><circle cx="6" cy="6" r="1.6" fill="currentColor"/><circle cx="10.5" cy="6" r="1.6" fill="currentColor"/><path d="M13 2 L9 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+</defs></svg>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const T=[
+ {id:'tf',n:'Three Forks',x:110,y:150,sup:2},{id:'bel',n:'Belgrade',x:235,y:95,sup:2},
+ {id:'boz',n:'Bozeman',x:335,y:180,sup:3,med:1,cc:1},{id:'liv',n:'Livingston',x:505,y:150,sup:2},
+ {id:'bil',n:'Billings',x:870,y:105,sup:2,med:1,cc:1},{id:'en',n:'Ennis',x:115,y:330,sup:2},
+ {id:'bs',n:'Big Sky',x:285,y:320,sup:2},{id:'pv',n:'Paradise Valley',x:525,y:285,sup:2,bison:4},
+ {id:'rl',n:'Red Lodge',x:790,y:265,sup:1},{id:'gar',n:'Gardiner',x:585,y:395,sup:1,bison:3},
+ {id:'cc',n:'Cooke City',x:745,y:400,sup:1},{id:'cody',n:'Cody',x:915,y:430,sup:2},
+ {id:'wy',n:'West Yellowstone',x:280,y:480,sup:1,bison:2},{id:'mam',n:'Mammoth',x:505,y:480,sup:1,med:1,bison:4,park:1},
+ {id:'lam',n:'Lamar Valley',x:740,y:515,sup:0,bison:10,park:1},{id:'of',n:'Old Faithful',x:405,y:590,sup:1,bison:4,park:1},
+ {id:'hay',n:'Hayden Valley',x:580,y:585,sup:0,bison:10,park:1},{id:'ip',n:'Island Park',x:160,y:580,sup:1},
+{id:'if',n:'Idaho Falls',x:110,y:710,sup:2,med:1,cc:1},
+ {id:'jh',n:'Jackson',x:430,y:730,sup:2,med:1},
+ {id:'gal',n:'Gallatin River',x:215,y:250,sup:0,w:1,fish:1},{id:'mad',n:'Madison River',x:125,y:450,sup:0,w:1,fish:1},
+ {id:'heb',n:'Hebgen Lake',x:350,y:405,sup:0,w:1,fish:2},{id:'yrv',n:'Yellowstone River',x:610,y:215,sup:0,w:1,fish:1},
+ {id:'yrp',n:'Grand Canyon',x:595,y:482,sup:0,w:1,fish:1},{id:'lake',n:'Yellowstone Lake',x:690,y:655,sup:0,w:1,fish:2},
+ {id:'snk',n:'Snake River',x:285,y:655,sup:0,w:1,fish:1}];
+T.forEach(t=>{t.x=Math.round(t.x*1.3);t.y=Math.round(t.y*1.3)});
+const LAND=T.filter(t=>!t.w);
+const TI={};T.forEach(t=>TI[t.id]=t);
+const ADJ='tf-bel tf-boz tf-en bel-boz boz-liv boz-bs liv-pv liv-bil pv-gar gar-mam mam-lam mam-hay mam-of lam-hay lam-cc cc-rl cc-cody rl-bil rl-cody bil-cody bs-en bs-wy en-wy wy-of wy-ip of-hay jh-of jh-if ip-if gal-tf gal-bel gal-boz gal-bs mad-en mad-wy mad-gal mad-heb heb-wy heb-bs yrv-pv yrv-liv yrv-bil yrv-gar yrp-gar yrp-mam yrp-lam yrp-hay yrp-yrv yrp-lake lake-hay lake-cody lake-jh snk-jh snk-if snk-ip'.split(' ').map(e=>e.split('-'));
+const BR={};'boz-bs:gal tf-en:mad en-wy:mad bs-wy:mad liv-bil:yrv pv-gar:yrv gar-mam:yrp mam-lam:yrp hay-lam:yrp jh-of:snk jh-if:snk ip-if:snk'.split(' ').forEach(x=>{const[e,r]=x.split(':'),[a,b]=e.split('-');BR[a+'|'+b]=BR[b+'|'+a]=r});
+const RV=[{r:'gal',d:'M340 290 L295 245 L215 250 L150 175 L110 150'},
+ {r:'mad',d:'M350 405 L180 405 L125 450 L70 380 L70 260 L135 220 L135 190 L110 150'},
+ {r:'yrv',d:'M690 655 L650 520 L595 482 L530 420 L500 370 L600 320 L610 215 L700 110 L760 80 L850 82 L870 105'},
+ {r:'snk',d:'M480 615 L405 665 L285 655 L260 745 L180 780 L60 780'},
+ {r:'snk',d:'M60 615 L285 655'}];
+const RIVERS=RV.map(x=>x.d),RPTS=RV.map(x=>({r:x.r,p:x.d.slice(1).split(' L').map(q=>q.trim().split(' ').map(v=>+v*1.3))}));
+function bridgePt(a,b){const r=BR[a+'|'+b],A=TI[a],B=TI[b],rs=r==='yrp'?['yrv']:[r];
+  for(const R of RPTS){if(!rs.includes(R.r))continue;for(let i=0;i<R.p.length-1;i++){const[p,q]=[R.p[i],R.p[i+1]],d=(q[0]-p[0])*(B.y-A.y)-(q[1]-p[1])*(B.x-A.x);if(!d)continue;
+    const t=((A.x-p[0])*(B.y-A.y)-(A.y-p[1])*(B.x-A.x))/d,u=((A.x-p[0])*(q[1]-p[1])-(A.y-p[1])*(q[0]-p[0]))/d;if(t>=0&&t<=1&&u>=0&&u<=1)return[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]}}
+  return[(A.x+B.x)/2,(A.y+B.y)/2]}
+const WAT=t=>!!(TI[t]&&TI[t].w);
+const NB={};T.forEach(t=>NB[t.id]=[]);ADJ.forEach(([a,b])=>{NB[a].push(b);NB[b].push(a)});
+const P0=0;const P=[{n:'Gallatin Militia',team:0,c:'#3f8a4f'},{n:'Paradise Ranchers',team:0,c:'#c8902e'},{n:'Big Sky Lodge',team:0,c:'#2f78b8'},{n:'Magic City Raiders',team:1,c:'#bd3a2f'},{n:'Snake River Syndicate',team:1,c:'#7d55a8'}];
+const TEAMS=['Valley Alliance','Iron Caravan'],TC=['#3f8a4f','#bd3a2f'];
+const ORDER=[0,3,1,4,2];
+const UT=[
+ {k:'ky',n:'Kayaker',c:2,a:1,d:1,m:2,note:'Amphibious. Paddles 2 water spaces or moves 1 on land.'},
+ {k:'s',n:'Climber',c:3,a:1,d:2,m:1,note:'Basic infantry. Holds ground.'},
+ {k:'h',n:'Skier',c:4,a:1,d:2,m:2,note:'Fast infantry. Ignores blizzards.'},
+ {k:'fd',n:'Ford Taurus',c:5,a:2,d:1,m:2,veh:1,note:'Quick raider that folds on defense.'},
+ {k:'rm',n:'Dually Ram (Cummins)',c:6,a:3,d:3,m:2,veh:1,note:'The tank. Hauls 2 bison per hunt.'},
+ {k:'rf',n:'Rafter',c:7,a:2,d:2,m:2,wat:1,note:'Destroyer and transport. Water only. Carries 2 land units.'},
+ {k:'pg',n:'Paraglider',c:8,a:3,d:3,m:3,air:1,note:'Fighter. Flies over anything. Can\'t take ground alone or hunt.'},
+ {k:'sc',n:'Super Cub',c:10,a:4,d:1,m:4,air:1,note:'Bush plane bomber. Hits hard, weak on defense.'}];
+const UI={},ATT={},DEF={};UT.forEach(u=>{UI[u.k]=u;ATT[u.k]=u.a;DEF[u.k]=u.d});const KEYS=UT.map(u=>u.k),KILL=[...UT].sort((a,b)=>a.c-b.c).map(u=>u.k);
+const add=(u,k,n)=>u[k]=(u[k]||0)+n;
+const ico=(k,cls='ico')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${k}"/></svg>`;
+const uList=u=>KEYS.filter(k=>u[k]>0).map(k=>`<span title="${UI[k].n}">${ico(k)} ${u[k]} ${UI[k].n}</span>`).join(', ')||'none';
+const passN=c=>KEYS.reduce((a,k)=>a+(k==='ky'||k==='rf'||UI[k].air?0:(c[k]||0)),0);
+const huntYield=i=>KEYS.reduce((a,k)=>a+(UI[k].air||UI[k].wat?0:(i[k]||0)*(k==='rm'?2:1)),0);
+const WIN=100,DRAW={sup:3,med:1,food:4};
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let pick={},s=null,sel=null,moveMode=false,dialogFn=null,GM=null,ME=null,HOST=false,VER=0,saving=Promise.resolve(),dirty=false;const GID=(location.pathname.match(/^\/g\/([a-z0-9]{10})/)||[])[1],TOK=new URLSearchParams(location.search).get('t')||'';
+
+function newGame(){
+  const g={v:2,round:1,cur:0,players:P.map(()=>({sup:10,food:6,med:2,medic:true,who:'',email:'',alive:true})),own:{},units:{},herd:{},stock:{},moved:{},vp:[0,0],event:null,blizzard:false,battle:null,winner:null,log:[]};
+  T.forEach(t=>{g.own[t.id]=-1;g.units[t.id]={};if(t.bison)g.herd[t.id]=t.bison;if(t.cc)g.stock[t.id]=t.id==='boz'?{sup:48,med:12,food:36}:{sup:36,med:8,food:24}});
+  const start={0:{bel:{s:2,rm:1},tf:{ky:1,s:1,h:1}},1:{liv:{s:2,rm:1},pv:{ky:1,s:1,h:1}},2:{bs:{s:2,rm:1},en:{ky:1,s:1,h:1}},3:{bil:{s:2,rm:1},rl:{ky:1,s:1},cody:{ky:1,s:1,fd:1}},4:{if:{s:2,rm:1},ip:{ky:1,s:1},jh:{ky:1,s:1,fd:1}}};
+  for(const p in start)for(const t in start[p]){g.own[t]=+p;g.units[t][p]={...start[p][t]}}
+  Object.entries({boz:4,wy:1,gar:1,cc:1,mam:2,of:1}).forEach(([t,n])=>g.units[t].L={s:n});
+  s=g;log('The lights went out. Neutral forces hold the Bozeman Costco. Gallatin Militia moves first.');startTurn();return g;
+}
+const curP=()=>ORDER[s.cur];
+const team=k=>k==='L'?-1:P[k].team;
+const tot=u=>u?KEYS.reduce((a,k)=>a+(u[k]||0),0):0;
+const landTot=u=>KEYS.reduce((a,k)=>a+(UI[k].air?0:(u[k]||0)),0);
+const isAir=c=>tot(c)>0&&!landTot(c);
+function G(t,p){const m=s.units[t];return m[p]||(m[p]={})}
+function idle(t,p){const u=s.units[t][p]||{},m=(s.moved[t]||{})[p]||{},o={},w=WAT(t);KEYS.forEach(k=>o[k]=w&&k!=='ky'&&k!=='rf'&&!UI[k].air?(u[k]||0):Math.max(0,(u[k]||0)-(m[k]||0)));return o}
+const seats=(w,p)=>{const u=s.units[w][p]||{};return 2*(u.rf||0)-passN(u)};
+function markMoved(t,p,c){const m=(s.moved[t]=s.moved[t]||{});const r=(m[p]=m[p]||{});for(const k in c)add(r,k,c[k]||0)}
+function clean(t){for(const k in s.units[t])if(!tot(s.units[t][k]))delete s.units[t][k]}
+const hostile=(t,p)=>Object.keys(s.units[t]).some(k=>tot(s.units[t][k])>0&&team(k)!==P[p].team);
+const passable=(t,p)=>!hostile(t,p)&&(s.own[t]<0||P[s.own[t]].team===P[p].team);
+const crossable=(a,b,p)=>{const r=BR[a+'|'+b];return !r||!hostile(r,p)};
+const isKayak=c=>tot(c)>0&&tot(c)===(c.ky||0);
+function reach(a,p,c){const air=isAir(c),kay=isKayak(c),range=rangeOf(c),d={[a]:0},q=[a],out=new Set(),wa=WAT(a),raft=c.rf>0;
+  if(wa&&!air&&!kay&&!raft){NB[a].forEach(n=>{if(!WAT(n))out.add(n)});return out}
+  while(q.length){const cur=q.shift();for(const n of NB[cur]){
+    if(raft&&!WAT(n))continue;
+    if(WAT(n)&&!air&&!kay&&!raft){if(cur===a&&!hostile(n,p)&&seats(n,p)>=passN(c))out.add(n);continue}
+    if(!air&&!kay&&!raft&&!crossable(cur,n,p))continue;
+    const nd=d[cur]+(kay&&!WAT(n)&&!WAT(cur)?2:1);if(nd>range||(n in d&&d[n]<=nd))continue;
+    d[n]=nd;if(n!==a)out.add(n);if(nd<range&&(air||passable(n,p)))q.push(n)}}return out}
+const rangeOf=c=>{const ks=KEYS.filter(k=>c[k]>0);if(!ks.length)return 0;if(isKayak(c)||c.rf>0)return 2;return Math.min(...ks.map(k=>k==='ky'?1:s.blizzard&&UI[k].veh?1:s.blizzard&&UI[k].air?0:UI[k].m))};
+function log(t){s.seq=(s.seq||0)+1;s.log.unshift({r:s.round,t,n:s.seq});s.log.length=Math.min(s.log.length,30)}
+const unitsOf=p=>T.reduce((a,t)=>a+tot(s.units[t.id][p]),0);
+const terrsOf=p=>T.filter(t=>s.own[t.id]===p);
+function kill(u,n){for(const k of KILL)while(n>0&&(u[k]||0)>0){u[k]--;n--}return n}
+function d6(){return 1+Math.floor(Math.random()*6)}
+function capture(t,p){const prev=s.own[t];s.own[t]=p;log(`${P[p].n} took ${TI[t].n}${prev>=0?' from '+P[prev].n:''}.`);if(prev>=0)checkElim(prev)}
+function checkElim(k){if(k==='L'||k<0||!s.players[k].alive)return;if(!terrsOf(k).length&&!unitsOf(k)){s.players[k].alive=false;log(`${P[k].n} has been wiped off the map.`)}
+  for(const tm of[0,1])if(P.every((x,i)=>x.team!==tm||!s.players[i].alive)&&s.winner==null){s.winner=1-tm;log(`${TEAMS[1-tm]} wins by wiping out ${TEAMS[tm]}.`)}}
+
+function startTurn(){
+  s.turnSeq=s.seq||0;s.gambled=false;s.moved={};s.blizzard=false;const p=curP(),pl=s.players[p],r=d6();let ev;
+  if(r===1&&unitsOf(p)){const n=Math.max(1,Math.floor(unitsOf(p)/6)),saved=Math.min(pl.med,n);pl.med-=saved;let lost=n-saved;
+    for(const t of T){if(!lost)break;const u=s.units[t.id][p];if(u)lost=kill(u,lost),clean(t.id)}
+    ev={n:'Outbreak',t:`${n} unit${n>1?'s':''} fell sick. Medicine saved ${saved}.`}}
+  else if(r===2){s.blizzard=true;ev={n:'Blizzard',t:'Vehicles move only 1 and aircraft are grounded this turn.'}}
+  else if(r===5){pl.sup+=4;ev={n:'Supply drop',t:'+4 IPCs.'}}
+  else if(r===6){const ks=Object.keys(s.herd).filter(k=>TI[k].park),k=ks[Math.floor(Math.random()*ks.length)];s.herd[k]=Math.min(TI[k].bison+4,s.herd[k]+4);ev={n:'Bison migration',t:`+4 bison in ${TI[k].n}.`}}
+  else ev={n:'Quiet turn',t:'Nothing happens.'};
+  s.event=ev;log(`Round ${s.round}: ${P[p].n}${P[p].n.endsWith('s')?"'":"'s"} turn. ${ev.n}.`);checkElim(p);
+}
+function endTurn(){
+  const p=curP(),pl=s.players[p];let sup=0,med=0,food=0;
+  terrsOf(p).forEach(t=>{sup+=t.sup;med+=t.med||0;if(t.cc){const st=s.stock[t.id];const a=Math.min(DRAW.sup,st.sup),b=Math.min(DRAW.med,st.med),c=Math.min(DRAW.food,st.food);st.sup-=a;st.med-=b;st.food-=c;sup+=a;med+=b;food+=c}});
+  T.forEach(t=>{if(t.w&&tot(s.units[t.id][p]))food+=t.fish});
+  pl.sup+=sup;pl.med+=med;pl.food+=food;const need=Math.ceil(unitsOf(p)/3);pl.food-=need;let msg=`${P[p].n} earned ${sup} IPCs, ${food} food, ${med} medicine; ate ${need} food.`;
+  if(pl.food<0){let lost=-pl.food;pl.food=0;msg+=` Starvation cost ${lost} unit${lost>1?'s':''}.`;
+    const ts=T.map(t=>t.id).filter(t=>tot(s.units[t][p])).sort((a,b)=>tot(s.units[b][p])-tot(s.units[a][p]));for(const t of ts){if(!lost)break;lost=kill(s.units[t][p],lost);clean(t)}}
+  log(msg);checkElim(p);
+  let i=s.cur,guard=0;do{i=(i+1)%5;if(i===0)roundEnd();guard++}while(!s.players[ORDER[i]].alive&&guard<10);
+  s.cur=i;sel=null;moveMode=false;if(s.winner==null)startTurn();
+}
+function roundEnd(){
+  for(const k in s.herd){const mx=TI[k].bison;s.herd[k]=s.herd[k]<=0?1:s.herd[k]>=mx?s.herd[k]:Math.min(mx,s.herd[k]+Math.ceil(mx/4))}
+  const g=[0,0];T.forEach(t=>{if(t.w){const k=Object.keys(s.units[t.id]).find(k=>k!=='L'&&tot(s.units[t.id][k]));if(k!=null)g[P[k].team]+=1;return}const o=s.own[t.id];if(o>=0)g[P[o].team]+=t.cc?3:1});s.vp[0]+=g[0];s.vp[1]+=g[1];
+  log(`End of round ${s.round}: Valley Alliance +${g[0]}, Iron Caravan +${g[1]}.`);
+  if(s.winner==null&&(s.vp[0]>=WIN||s.vp[1]>=WIN)){s.winner=s.vp[0]>=s.vp[1]?0:1;log(`${TEAMS[s.winner]} reaches ${WIN} and controls the Greater Yellowstone.`)}
+  s.round++;
+}
+function doMove(a,b,c){
+  const p=curP(),id=idle(a,p);if(!tot(c))return toast('Pick some units to move.');
+  for(const k in c)if(c[k]>id[k])return toast('Not enough units that can still move.');
+  if(!reach(a,p,c).has(b))return toast('Out of range.');
+  if(c.rf>0&&passN(c)>2*c.rf)return toast('Each raft carries 2 land units.');
+  const hold=!hostile(b,p)&&(WAT(b)||s.own[b]<0||P[s.own[b]].team!==P[p].team);if(hold&&!landTot(c))return toast(WAT(b)?"Aircraft can't hold water. Send kayakers.":"Aircraft can't take territory alone. Send a land unit with them.");
+  const u=G(a,p);for(const k in c)add(u,k,-c[k]);clean(a);
+  if(hostile(b,p)){s.battle={a,b,p,u:{...c},round:0,last:null};log(`${P[p].n} attacks ${TI[b].n}.`)}
+  else{const d=G(b,p);for(const k in c)add(d,k,c[k]);markMoved(b,p,c);const o=s.own[b];if(!WAT(b)&&(o<0||P[o].team!==P[p].team))capture(b,p);else log(`${P[p].n} moved ${tot(c)} into ${TI[b].n}.`)}
+  moveMode=false;sel=b;pick={};commit();
+}
+const defKeys=(b,p)=>Object.keys(s.units[b]).filter(k=>team(k)!==P[p].team&&tot(s.units[b][k])).sort((x,y)=>(x==s.own[b]?-1:0)-(y==s.own[b]?-1:0));
+function rollSide(list){const f=[];list.forEach(([u,tab])=>{for(const k of KEYS)for(let i=0;i<(u[k]||0);i++){const v=d6();f.push({v,h:v<=tab[k]})}});return f}
+function battleRound(){
+  const B=s.battle,p=B.p,b=B.b,dk=defKeys(b,p);
+  const af=rollSide([[B.u,ATT]]),df=rollSide(dk.map(k=>[s.units[b][k],k==='L'?{s:2,h:2,t:2}:DEF]));
+  let aH=af.filter(x=>x.h).length,dH=df.filter(x=>x.h).length;const notes=[];const pl=s.players[p];
+  if(dH>0&&pl.medic&&pl.med>0){pl.med--;dH--;notes.push(`${P[p].n} used medicine to cancel a hit.`)}
+  const o=WAT(b)?+(dk.find(k=>k!=='L')??-1):s.own[b];if(o>=0&&aH>0&&s.players[o].medic&&s.players[o].med>0&&team(o)!==P[p].team){s.players[o].med--;aH--;notes.push(`${P[o].n} used medicine to cancel a hit.`)}
+  kill(B.u,dH);let r=aH;for(const k of dk){r=kill(s.units[b][k],r);if(!r)break}clean(b);
+  B.round++;B.last={af,df,aH,dH,notes};
+  const dLeft=defKeys(b,p).reduce((a,k)=>a+tot(s.units[b][k]),0),aLeft=tot(B.u);
+  if(!dLeft&&aLeft&&!landTot(B.u)){const r=G(B.a,p);for(const k in B.u)add(r,k,B.u[k]);markMoved(B.a,p,B.u);s.battle=null;log(`${P[p].n}'s aircraft cleared ${TI[b].n} and flew home.`);finishMsg=`${TI[b].n} cleared. Aircraft returned to ${TI[B.a].n}.`}
+  else if(!dLeft&&aLeft){const d=G(b,p);for(const k in B.u)add(d,k,B.u[k]);markMoved(b,p,B.u);s.battle=null;
+    if(!WAT(b)&&(s.own[b]<0||P[s.own[b]].team!==P[p].team))capture(b,p);else if(WAT(b))log(`${P[p].n} now holds ${TI[b].n}.`);dk.forEach(k=>k!=='L'&&checkElim(+k));finishMsg=`Victory at ${TI[b].n}.`}
+  else if(!aLeft){s.battle=null;log(`${P[p].n}'s attack on ${TI[b].n} was beaten back.`);checkElim(p);finishMsg=`The attack on ${TI[b].n} failed.`}
+  commit();
+}
+let finishMsg='';
+function retreat(){const B=s.battle,d=G(B.a,B.p);for(const k in B.u)add(d,k,B.u[k]);markMoved(B.a,B.p,B.u);log(`${P[B.p].n} retreated from ${TI[B.b].n}.`);s.battle=null;commit()}
+function hunt(t){const p=curP(),i=idle(t,p),y=Math.min(huntYield(i),s.herd[t]||0);if(!y)return toast('Nothing to hunt here.');s.herd[t]-=y;s.players[p].food+=y;const land={};KEYS.forEach(k=>{if(!UI[k].air)land[k]=i[k]});markMoved(t,p,land);log(`${P[p].n} took ${y} bison at ${TI[t].n}.`);commit()}
+const rallyOK=(t,p)=>s.own[t]===p&&(TI[t].sup>=2||TI[t].cc||!terrsOf(p).some(x=>x.sup>=2||x.cc));
+function buy(k,t){const p=curP(),pl=s.players[p];if(pl.sup<UI[k].c)return toast('Not enough IPCs.');if(!rallyOK(t,p))return toast('Pick a town you hold.');if(k==='rf'){const w=NB[t].find(n=>WAT(n)&&!hostile(n,p));if(!w)return toast('Rafts launch on water next to the town. Pick a town on a river or lake.');t=w}pl.sup-=UI[k].c;add(G(t,p),k,1);markMoved(t,p,{[k]:1});log(`${P[p].n} bought a ${UI[k].n} in ${TI[t].n}.`);commit()}
+
+const GAM={poker:{n:'Poker night'},poach:{n:'Poaching'},meds:{n:'Black market meds',c:4},bribe:{n:'Bribe the looters',c:3}};
+const mineNear=(t,p)=>NB[t].some(n=>s.own[n]===p);
+const poachTargets=p=>LAND.filter(t=>(s.herd[t.id]||0)>0&&(s.own[t.id]<0||P[s.own[t.id]].team!==P[p].team)&&mineNear(t.id,p));
+const bribeTargets=p=>LAND.filter(t=>tot(s.units[t.id].L)>0&&mineNear(t.id,p));
+function gamble(kind){
+  if(!canAct()||s.battle)return;if(s.gambled)return toast('One gamble per turn.');
+  const p=curP(),pl=s.players[p],nm=P[p].n;let r=d6(),out,good=false;
+  if(kind==='poker'){const bet=Math.floor(+$('bet').value||0);if(bet<1||bet>Math.min(10,pl.sup))return toast(`Bet 1 to ${Math.min(10,pl.sup)} IPCs.`);
+    if(r<=3){pl.sup-=bet;out=`Busted. Lost ${bet} IPCs.`}else if(r===4)out='Broke even.';else if(r===5){pl.sup+=bet;good=true;out=`Won ${bet} IPCs.`}else{pl.sup+=2*bet;good=true;out=`Royal flush. Won ${2*bet} IPCs.`}}
+  else if(kind==='poach'){const t=$('poachT').value;if(!poachTargets(p).some(x=>x.id===t))return toast('Pick a herd next to your ground.');
+    if(r>=4){const y=Math.min(r===6?5:3,s.herd[t]);s.herd[t]-=y;pl.food+=y;good=true;out=`Snuck out ${y} bison from ${TI[t].n}.`}
+    else if(r===1){const src=NB[t].find(n=>s.own[n]===p&&tot(s.units[n][p]));if(src){kill(s.units[src][p],1);clean(src);out=`Caught by the herd's owners. Lost a unit in ${TI[src].n}.`}else{pl.sup=Math.max(0,pl.sup-2);out='Caught. Paid 2 IPCs to walk away.'}}
+    else out='Came home empty-handed.'}
+  else if(kind==='meds'){if(pl.sup<4)return toast('Needs 4 IPCs.');pl.sup-=4;if(r>=4){const m=r===6?5:3;pl.med+=m;good=true;out=`Real stuff. +${m} medicine.`}else out='Scammed. It was baby aspirin.'}
+  else if(kind==='bribe'){const t=$('bribeT').value;if(!bribeTargets(p).some(x=>x.id===t))return toast('Pick neutral ground next to yours.');if(pl.sup<3)return toast('Needs 3 IPCs.');pl.sup-=3;
+    if(r>=3){const n=Math.min(r===6?2:1,s.units[t].L.s||0);s.units[t].L.s-=n;clean(t);good=true;out=`${n} looter${n>1?'s':''} in ${TI[t].n} took the cash and left.`}else out='They took the cash and stayed.'}
+  s.gambled=true;log(`${nm} tried ${GAM[kind].n.toLowerCase()} and rolled ${r}: ${out}`);commit();
+  dialogFn=()=>{};$('dlg').innerHTML=`<h2>${GAM[kind].n}</h2><div class="row" style="margin:12px 0"><span class="die ${good?'':'h'}" style="width:56px;height:56px;font-size:30px">${r}</span><p style="font-size:19px;margin:0">${esc(out)}</p></div><div class="row"><button class="go" id="dNo">Done</button></div>`;$('ov').classList.add('on');
+}
+function renderGamble(){
+  const p=curP(),pl=s.players[p],ok=canAct()&&!s.battle;
+  if(!ok){$('gambleCard').innerHTML='<h2>Gamble</h2><p class="muted">Available on your turn.</p>';return}
+  if(s.gambled){$('gambleCard').innerHTML='<h2>Gamble</h2><p class="muted">You already rolled the dice this turn.</p>';return}
+  const pt=poachTargets(p),bt=bribeTargets(p),mx=Math.min(10,pl.sup);
+  $('gambleCard').innerHTML=`<h2>Gamble</h2><p class="muted">One per turn. Roll a die and hope.</p>
+  <h3>Poker night</h3><div class="row"><input id="bet" type="number" min="1" max="${mx}" value="${Math.min(3,mx)}" style="width:80px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px" aria-label="Bet in IPCs" ${mx<1?'disabled':''}><button data-g="poker" ${mx<1?'disabled':''}>Bet IPCs</button></div><p class="muted">1-3 lose it, 4 push, 5 double up, 6 triple up.</p>
+  <h3>Poaching</h3>${pt.length?`<div class="row"><select id="poachT" style="flex:1">${pt.map(t=>`<option value="${t.id}">${esc(t.n)} (${s.herd[t.id]} bison)</option>`).join('')}</select><button data-g="poach">Poach</button></div>`:'<p class="muted">No herds next to your ground that aren\'t already yours.</p>'}<p class="muted">4-5 steal 3 bison, 6 steal 5, 1 you lose a unit.</p>
+  <h3>Black market meds</h3><div class="row"><button data-g="meds" ${pl.sup<4?'disabled':''}>Buy for 4 IPCs</button></div><p class="muted">4-5 get 3 medicine, 6 get 5, otherwise scammed.</p>
+  <h3>Bribe the looters</h3>${bt.length?`<div class="row"><select id="bribeT" style="flex:1">${bt.map(t=>`<option value="${t.id}">${esc(t.n)} (${s.units[t.id].L.s} looters)</option>`).join('')}</select><button data-g="bribe" ${pl.sup<3?'disabled':''}>Pay 3 IPCs</button></div>`:'<p class="muted">No neutral ground next to yours.</p>'}<p class="muted">3-5 one leaves, 6 two leave.</p>`;
+}
+function canAct(){return !!s&&!!GM&&s.winner==null&&(HOST||ME===curP())}
+
+/* ---------- rendering ---------- */
+const W=1300,H=1060;let cellPaths=null;
+function buildCells(){try{if(window.d3&&d3.Delaunay){const v=d3.Delaunay.from(LAND.map(t=>[t.x,t.y])).voronoi([0,0,W,H]);cellPaths=LAND.map((t,i)=>v.renderCell(i))}}catch(e){cellPaths=null}}
+function renderMap(){
+  const p=s?curP():0;let hi=new Set();const mv=moveMode&&sel?counts():null;if(mv)hi=reach(sel,p,mv);
+  const tint=t=>{const o=s.own[t.id];return o>=0?P[o].c:'transparent'};
+  let h=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Game map"><defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="10" stroke="var(--line)" stroke-width="2" opacity=".5"/></pattern></defs>`;
+  if(cellPaths)h+=LAND.map((t,i)=>`<path class="cell" data-t="${t.id}" d="${cellPaths[i]}" fill="${tint(t)}" fill-opacity="${s.own[t.id]>=0?.34:0}" stroke="var(--ink)" stroke-opacity=".45" stroke-width="2.5" stroke-linejoin="round" style="cursor:pointer"/>`).join('')+(sel&&!WAT(sel)&&cellPaths?`<path d="${cellPaths[LAND.findIndex(t=>t.id===sel)]}" fill="none" stroke="var(--acc)" stroke-width="5" pointer-events="none"/>`:'')+LAND.map((t,i)=>hi.has(t.id)?`<path d="${cellPaths[i]}" fill="${hostile(t.id,p)?'var(--bad)':'var(--acc)'}" fill-opacity=".18" pointer-events="none"/>`:'').join('');
+  h+=`<g transform="scale(1.3)"><rect x="355" y="440" width="420" height="265" rx="24" fill="url(#hatch)" stroke="#5f7a45" stroke-width="3" stroke-dasharray="10 6"/><text x="368" y="698" text-anchor="start" font-family="Big Shoulders Display" font-weight="900" font-size="22" fill="#5f7a45" opacity=".9">YELLOWSTONE</text>`;
+  h+=RIVERS.map(d=>`<path d="${d}" fill="none" stroke="#4f8cc4" stroke-width="10" stroke-opacity=".5" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  h+=`<path d="M650 625 q45 -35 90 -5 q30 30 0 60 q-40 28 -80 5 q-30 -25 -10 -60z" fill="#4f8cc4" opacity=".5"/><ellipse cx="350" cy="405" rx="44" ry="26" fill="#4f8cc4" opacity=".5"/></g>`;
+  h+=ADJ.map(([a,b])=>{const wl=WAT(a)||WAT(b);return`<line x1="${TI[a].x}" y1="${TI[a].y}" x2="${TI[b].x}" y2="${TI[b].y}" stroke="${wl?'#2f6a9e':'var(--ink)'}" stroke-opacity="${wl?.6:.35}" stroke-width="${wl?2.5:3}" ${wl?'stroke-dasharray="2 6"':''} stroke-linecap="round"/>`}).join('');
+  h+=ADJ.filter(([a,b])=>BR[a+'|'+b]).map(([a,b])=>{const r=BR[a+'|'+b],[x,y]=bridgePt(a,b),bl=s&&hostile(r,p);return`<g><title>Bridge over ${esc(TI[r].n)}${bl?': blocked by enemy kayakers':''}</title><rect x="${x-9}" y="${y-6}" width="18" height="12" rx="3" fill="var(--paper)" stroke="${bl?'var(--bad)':'#2f6a9e'}" stroke-width="3"/>${bl?`<path d="M${x-5} ${y-4}l10 8m0 -8l-10 8" stroke="var(--bad)" stroke-width="2"/>`:''}</g>`}).join('');
+  T.forEach(t=>{const o=s.own[t.id],fill=o>=0?P[o].c:'var(--panel)',isSel=sel===t.id,isHi=hi.has(t.id),att=isHi&&hostile(t.id,p);
+    h+=`<g class="node" data-t="${t.id}" tabindex="0" role="button" aria-label="${esc(t.n)}" style="cursor:pointer">`;
+    if(isHi)h+=`<circle cx="${t.x}" cy="${t.y}" r="${t.w?40:56}" fill="none" stroke="${att?'var(--bad)':'var(--acc)'}" stroke-width="4" stroke-dasharray="7 5"/>`;
+    if(t.cc)h+=`<rect x="${t.x-50}" y="${t.y-50}" width="100" height="100" rx="14" fill="var(--acc)" stroke="var(--ink)" stroke-width="2"/><text x="${t.x}" y="${t.y-57}" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="17" fill="var(--acc)">COSTCO</text>`;
+    h+=t.w?`<ellipse cx="${t.x}" cy="${t.y}" rx="30" ry="22" fill="#4f8cc4" stroke="${isSel?'var(--acc)':'#2f6a9e'}" stroke-width="${isSel?6:2}"/><path d="M${t.x-16} ${t.y+12}q4 -4 8 0t8 0t8 0t8 0" stroke="#fff" stroke-opacity=".7" fill="none" stroke-width="2"/>`:`<circle cx="${t.x}" cy="${t.y}" r="40" fill="${fill}" stroke="${isSel?'var(--acc)':'var(--ink)'}" stroke-width="${isSel?6:2}"/>`;
+    const u=Object.keys(s.units[t.id]).filter(k=>tot(s.units[t.id][k]));
+    h+=`<title>${esc(t.n)}${u.length?': '+u.map(k=>(k==='L'?'Neutral':P[k].n)+' '+KEYS.filter(x=>s.units[t.id][k][x]>0).map(x=>s.units[t.id][k][x]+' '+UI[x].n).join(', ')).join('; '):''}</title>`;
+    const rows=[];u.forEach(k=>{const st=s.units[t.id][k],pc=[];KEYS.forEach(x=>{for(let n=0;n<(st[x]||0);n++)pc.push(x)});const c=k==='L'?'#55594e':P[k].c,max=18;
+      const show=pc.length>max?pc.slice(0,max-1):pc;for(let r=0;r<show.length;r+=6)rows.push({c,pcs:show.slice(r,r+6)});if(pc.length>max)rows[rows.length-1].more=pc.length-max+1});
+    const PS=22,gh=rows.length*(PS+3)-3,top=t.y-gh/2;
+    rows.forEach((r,ri)=>{const n=r.pcs.length+(r.more?1:0),w=n*(PS+3)-3,x0=t.x-w/2,y=top+ri*(PS+3);
+      r.pcs.forEach((x,j)=>{const px=x0+j*(PS+3);h+=`<rect x="${px}" y="${y}" width="${PS}" height="${PS}" rx="5" fill="${r.c}" stroke="#fff" stroke-width="1.6"/><use href="#i-${x}" x="${px+3}" y="${y+3}" width="16" height="16" style="color:#fff"/>`});
+      if(r.more){const px=x0+r.pcs.length*(PS+3);h+=`<rect x="${px}" y="${y}" width="${PS}" height="${PS}" rx="5" fill="${r.c}" stroke="#fff" stroke-width="1.6"/><text x="${px+PS/2}" y="${y+15}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">+${r.more}</text>`}});
+    const ly=t.y+Math.max(t.w?44:(t.cc?72:62),gh/2+22);
+    const sub=[t.bison?`bison ${s.herd[t.id]}`:'',t.med?'+1 med':'',t.w?`fish +${t.fish}`:''].filter(Boolean).join(' · ');
+    h+=`<text x="${t.x}" y="${ly}" text-anchor="middle" font-weight="700" font-size="${t.w?16:18}" font-style="${t.w?'italic':'normal'}" fill="${t.w?'#2f6a9e':'var(--ink)'}" stroke="var(--paper)" stroke-width="5" paint-order="stroke">${esc(t.n)}</text>`;
+    if(sub)h+=`<text x="${t.x}" y="${ly+19}" text-anchor="middle" font-size="15" fill="var(--mute)" stroke="var(--paper)" stroke-width="4" paint-order="stroke">${sub}</text>`;
+    h+='</g>'});
+  $('board').innerHTML=h+'</svg>'+`<div class="legend"><span><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5" stroke="var(--ink)" stroke-opacity=".5" stroke-width="3"/></svg>Road</span><span><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5" stroke="#4f8cc4" stroke-opacity=".6" stroke-width="8" stroke-linecap="round"/></svg>River</span><span><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5" stroke="#2f6a9e" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/></svg>Shore link: where boats launch and land</span><span><svg width="20" height="14"><rect x="1" y="1" width="18" height="12" rx="3" fill="var(--paper)" stroke="#2f6a9e" stroke-width="3"/></svg>Bridge: blocked if enemy boats hold that river</span></div>`;
+}
+function sw(c){return`<span class="sw" style="background:${c}"></span>`}
+function seatName(i){return s.players[i].who||'no player set'}
+function renderStatus(){
+  const p=curP();let h=`<span class="pill">Round ${s.round}</span><span class="pill">${sw(P[p].c)}${esc(P[p].n)} to move</span>`;
+  h+=GM?`<span class="pill">${HOST?'Host view':ME!=null?`${sw(P[ME].c)}You are ${esc(P[ME].n)}`:''}</span>`:`<span class="pill">Preview</span>`;
+  if(s.winner!=null)h=`<span class="pill" style="border-color:var(--acc)">${sw(TC[s.winner])}${TEAMS[s.winner]} wins</span>`+h;
+  $('status').innerHTML=h;
+}
+function renderTurn(){
+  const p=curP(),pl=s.players[p],ok=canAct(),need=Math.ceil(unitsOf(p)/3);
+  let h=`<h2 style="color:${P[p].c}">${esc(P[p].n)}</h2><div class="muted">${TEAMS[P[p].team]} · ${esc(seatName(p))}</div>
+  <div class="res"><div><b>${pl.sup}</b><span>IPCs</span></div><div><b>${pl.food}</b><span>food (eats ${need})</span></div><div><b>${pl.med}</b><span>medicine</span></div></div>`;
+  if(s.event)h+=`<div class="ev"><b>${esc(s.event.n)}.</b> ${esc(s.event.t)}</div>`;
+  h+=`<label class="tog"><input type="checkbox" id="medic" ${pl.medic?'checked':''} ${ok?'':'disabled'}> Use medicine in battle</label>`;
+  h+=`<div class="row" style="margin-top:10px"><button class="go" id="endTurn" ${ok&&!s.battle?'':'disabled'}>End turn</button>${GM&&!ok&&s.winner==null?`<button id="nudge">Remind them</button>`:''}</div>${GM&&!ok&&s.winner==null?`<p class="muted">Waiting on ${esc(P[p].n)}. You'll get an email when it's your move.</p>`:''}`;
+  $('turnCard').innerHTML=h;
+}
+function counts(){const g=k=>{const e=$('mv-'+k);return e?Math.max(0,parseInt(e.value)||0):0},o={};KEYS.forEach(k=>o[k]=g(k));return o}
+function renderTerr(){
+  if(!sel){$('terrCard').innerHTML='<h2>Select a territory</h2><p class="muted">Click any territory to see who holds it, move units, or hunt.</p>';return}
+  const t=TI[sel],p=curP(),o=s.own[sel],ok=canAct()&&!s.battle;
+  let h=`<h2>${esc(t.n)}</h2>`+(t.w?`<div class="muted">${t.fish>1?'Lake':'River'} · boats here catch ${t.fish} food a turn · enemy boats here block its bridges${tot(s.units[sel][p]||{})?` · your raft seats free: ${Math.max(0,seats(sel,p))}`:''}</div>`:`<div class="muted">${o>=0?`${sw(P[o].c)} ${esc(P[o].n)}`:'Neutral'} · IPC value ${t.sup}${t.med?' · +1 medicine':''}${t.bison?` · bison ${s.herd[sel]}/${t.bison}`:''}</div>`);
+  if(t.cc){const st=s.stock[sel];h+=`<div class="ev">Costco stock left: ${st.sup} IPCs, ${st.food} food, ${st.med} medicine.</div>`}
+  const ks=Object.keys(s.units[sel]).filter(k=>tot(s.units[sel][k]));
+  h+=`<h3>Units here</h3>`+(ks.length?`<div class="chips">${ks.map(k=>{const u=s.units[sel][k];return`<span class="chip">${sw(k==='L'?'#55594e':P[k].c)}${k==='L'?'Neutral':esc(P[k].n)}: ${uList(u)}</span>`}).join('')}</div>`:'<p class="muted">Nobody.</p>');
+  const id=idle(sel,p);
+  if(ok&&tot(id)){
+    h+=`<h3>Your units that can move</h3>${KEYS.filter(k=>id[k]).map(k=>`<div class="step"><label for="mv-${k}">${ico(k)} ${UI[k].n} (${id[k]}${WAT(sel)&&k!=='ky'&&k!=='rf'?' aboard':''})</label><input id="mv-${k}" type="number" min="0" max="${id[k]}" value="${Math.min(id[k],pick[k]??id[k])}" inputmode="numeric"></div>`).join('')}`;
+    h+=`<div class="row">${moveMode?`<button id="cancelMv">Cancel move</button><span class="muted">Click a ringed space. Red means battle.</span>`:`<button class="go" id="startMv">Move or attack</button>`}${s.own[sel]===p&&s.herd[sel]>0?`<button id="hunt">Hunt bison (+${Math.min(huntYield(id),s.herd[sel])} food)</button>`:''}</div>`;
+  }
+  $('terrCard').innerHTML=h;
+}
+function renderBuy(){
+  const p=curP(),pl=s.players[p],ok=canAct()&&!s.battle,opts=terrsOf(p).filter(t=>rallyOK(t.id,p));
+  if(!ok){$('buyCard').innerHTML=`<h2>Purchase units</h2><p class="muted">Available on your turn.</p>`;return}
+  const def=opts.some(t=>t.id===sel)?sel:(opts[0]||{}).id;
+  let h=`<h2>Purchase units</h2>`;
+  if(!opts.length){$('buyCard').innerHTML=h+'<p class="muted">You hold no towns to place units in.</p>';return}
+  h+=`<label class="muted" for="rally">Place in</label><select id="rally">${opts.map(t=>`<option value="${t.id}" ${t.id===def?'selected':''}>${esc(t.n)}</option>`).join('')}</select>
+  <div class="row" style="margin-top:10px">${KEYS.map(k=>`<button data-buy="${k}" ${pl.sup<UI[k].c?'disabled':''}>${ico(k)} ${UI[k].n} · ${UI[k].c}</button>`).join('')}</div>`;
+  $('buyCard').innerHTML=h;
+}
+function renderScore(){
+  const rows=P.map((x,i)=>{const pl=s.players[i];return`<tr${pl.alive?'':' style="opacity:.45"'}><td data-l="Faction">${sw(x.c)} ${esc(x.n)}${curP()===i?' ◂':''}</td><td data-l="Alliance">${TEAMS[x.team]}</td><td class="n" data-l="Territories">${terrsOf(i).length}</td><td class="n" data-l="Units">${unitsOf(i)}</td><td class="n" data-l="IPCs">${pl.sup}</td><td class="n" data-l="Food">${pl.food}</td><td class="n" data-l="Medicine">${pl.med}</td><td data-l="Player">${esc(pl.who||'')}${ME===i?' (you)':''}</td></tr>`}).join('');
+  let h=`<div class="vp">${[0,1].map(tm=>`<div class="row" style="justify-content:space-between"><b>${sw(TC[tm])} ${TEAMS[tm]}</b><span>${s.vp[tm]} / ${WIN}</span></div><div class="bar"><i style="width:${Math.min(100,s.vp[tm]/WIN*100)}%;background:${TC[tm]}"></i></div>`).join('')}</div>`;
+  h+=`<table class="stack"><thead><tr><th>Faction</th><th>Alliance</th><th>Territories</th><th>Units</th><th>IPCs</th><th>Food</th><th>Medicine</th><th>Player</th></tr></thead><tbody>${rows}</tbody></table>`;
+  $('score').innerHTML=h;
+}
+function renderBattle(){
+  const B=s.battle;if(!B){if(finishMsg){toast(finishMsg);finishMsg=''}if(!dialogFn)$('ov').classList.remove('on');return}
+  const ok=canAct(),dk=defKeys(B.b,B.p),L=B.last;
+  const side=(title,f,hits)=>`<div><h3>${title}</h3>${f?`<div class="dice">${f.map(d=>`<span class="die ${d.h?'h':''}">${d.v}</span>`).join('')}</div><div class="muted">${hits} hit${hits===1?'':'s'}</div>`:''}</div>`;
+  let h=`<h2>Battle for ${esc(TI[B.b].n)}</h2><p class="muted">Round ${B.round+1}. ${esc(P[B.p].n)} attacks from ${esc(TI[B.a].n)}.</p>
+  <div class="vs"><div><b style="color:${P[B.p].c}">${esc(P[B.p].n)}</b><div>${uList(B.u)}</div></div>
+  <div><b>Defenders</b>${dk.map(k=>{const u=s.units[B.b][k];return`<div>${k==='L'?'Neutral':esc(P[k].n)}: ${uList(u)}</div>`}).join('')}</div>
+  ${L?side('Attack dice',L.af,L.aH)+side('Defense dice',L.df,L.dH):''}</div>`;
+  if(L&&L.notes.length)h+=`<div class="ev">${L.notes.map(esc).join(' ')}</div>`;
+  h+=ok?`<div class="row" style="margin-top:12px"><button class="go" id="roll">Roll${B.round?' again':''}</button>${B.round?`<button id="retreat">Retreat to ${esc(TI[B.a].n)}</button>`:''}</div>`:`<p class="muted">Waiting for ${esc(P[B.p].n)} to fight it out.</p>`;
+  $('dlg').innerHTML=h;$('ov').classList.add('on');
+}
+function render(){if(!s)return;renderStatus();renderMap();renderTurn();renderTerr();renderBuy();renderGamble();renderScore();if(!dialogFn)renderBattle()}
+let tt;function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',2800)}
+function ask(html,yes,fn){dialogFn=fn;$('dlg').innerHTML=html+`<div class="row" style="margin-top:14px"><button class="go" id="dYes">${yes}</button><button id="dNo">Cancel</button></div>`;$('ov').classList.add('on')}
+
+/* ---------- saving ---------- */
+const b64=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)};
+async function enc(o){const j=JSON.stringify(o);try{if(window.CompressionStream){const buf=await new Response(new Blob([j]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();return 'LCS2z'+b64(buf)}}catch(e){}return 'LCS2j'+btoa(unescape(encodeURIComponent(j)))}
+async function dec(txt){let t=txt.replace(/^[ \t]*(>[ \t]?)+/gm,'');const a=t.indexOf('GAME CODE START'),b=t.indexOf('GAME CODE END');if(a>=0&&b>a)t=t.slice(a+15,b);const m=t.indexOf('LCS2');if(m<0)throw 0;
+  const kind=t[m+4];t=(t.slice(m+5).match(/^[A-Za-z0-9+/=\s]+/)||[''])[0].replace(/\s/g,'');
+  if(kind==='z'){const bin=atob(t),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text())}
+  return JSON.parse(decodeURIComponent(escape(atob(t))))}
+const wrap=c=>c.match(/.{1,70}/g).join('\n');
+async function api(path,opt){const r=await fetch(`/api/games/${GID}${path}${path.includes('?')?'&':'?'}t=${encodeURIComponent(TOK)}`,opt);const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||'Request failed');e.status=r.status;throw e}return j}
+function commit(ended){render();if(!GM||!canAct()&&!ended)return;const snap=JSON.stringify({version:0,state:s});
+  saving=saving.then(async()=>{try{const b=JSON.parse(snap);b.version=VER;const r=await api('/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});VER=r.version;
+    if(ended)toast(r.emailed==='everyone'?'Game over. Everyone has been emailed.':r.emailed?`Turn saved. ${r.emailed} has been emailed.`:'Turn saved, but the email to the next player failed. Use Remind them.')}
+    catch(e){toast(e.message);if(e.status===409||e.status===403)await refresh(true)}})}
+async function refresh(force){if(!GID)return;try{const j=await api(force?'':`?since=${VER}`);if(j.unchanged)return;GM=j;ME=j.me;HOST=j.host;VER=j.version;s=j.state;document.title=`${j.name} · Last Costco Standing`;render()}catch(e){if(!s){$('setupBand').hidden=false;$('setupBand').innerHTML=`<div class="card"><h2>Can't open this game</h2><p>${esc(e.message)}</p></div>`;newGame();render()}}}
+function setupForm(){const b=$('setupBand');b.hidden=false;
+  b.innerHTML=`<div class="card"><h2>Start a game</h2><p class="muted">Fill in who plays each faction. Everyone gets an email with their private link, and the first player is told it's their move.</p>
+  <div class="grid"><div><label for="gName">Game name</label><input id="gName" value="Last Costco Standing"></div><div><label for="gKey">Host key</label><input id="gKey" type="password" autocomplete="off"></div></div>
+  <div class="grid">${P.map((x,i)=>`<div class="pl"><b>${sw(x.c)} ${esc(x.n)}</b><span class="muted" style="font-size:13px">${TEAMS[x.team]}</span><input id="pn${i}" placeholder="Name" aria-label="${esc(x.n)} player name"><input id="pe${i}" type="email" placeholder="Email" aria-label="${esc(x.n)} email"></div>`).join('')}</div>
+  <button class="go" id="createGame">Create game and send emails</button><div id="created"></div></div>`}
+async function createGame(){const players=P.map((x,i)=>({name:$('pn'+i).value.trim(),email:$('pe'+i).value.trim()}));if(players.some(p=>!p.name||!p.email))return toast('Every faction needs a name and email.');
+  $('createGame').disabled=true;newGame();
+  try{const r=await fetch('/api/games',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:$('gKey').value,name:$('gName').value,players,state:s})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not create the game.');
+    $('created').innerHTML=`<p><b>Game created.</b> ${j.emailed?'Everyone has been emailed their link.':"Email isn't set up yet, so send these links yourself."}</p><div class="links">${j.links.map(l=>`<div><b>${esc(l.faction)}</b> · ${esc(l.name)}<code>${esc(l.link)}</code></div>`).join('')}<div><b>Host link</b> (can play any faction if someone's stuck)<code>${esc(j.hostLink)}</code></div></div>`}
+  catch(e){toast(e.message);$('createGame').disabled=false}}
+
+
+/* ---------- events ---------- */
+$('board').addEventListener('click',e=>{const g=e.target.closest('.node,.cell');if(!g||!s)return;const t=g.dataset.t;
+  if(moveMode&&sel&&t!==sel){const c=counts();if(reach(sel,curP(),c).has(t))return doMove(sel,t,counts());moveMode=false}
+  if(sel!==t)pick={};sel=t;render()});
+$('board').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('.node');if(g){e.preventDefault();g.dispatchEvent(new MouseEvent('click',{bubbles:true}))}}if(e.key==='Escape'){moveMode=false;render()}});
+document.addEventListener('click',e=>{const id=e.target.id,d=e.target.dataset;if(id==='createGame')return createGame();if(!s)return;
+  if(id==='startMv'){moveMode=true;renderMap();renderTerr()}
+  else if(id==='cancelMv'){moveMode=false;render()}
+  else if(id==='hunt')hunt(sel);
+  else if(id==='endTurn')ask(`<h2>End your turn?</h2><p>You'll collect income and feed your people. Then the next player gets an email.</p>`,'End turn',()=>{s.prevTurnSeq=s.turnSeq;endTurn();commit(true)});
+  else if(id==='nudge')api('/nudge',{method:'POST'}).then(r=>toast(r.emailed?`Reminder sent to ${r.emailed}.`:'The reminder email failed.')).catch(e=>toast(e.message));
+  else if(id==='createGame')createGame();
+  else if(d.g)gamble(d.g);
+  else if(id==='roll')battleRound();
+  else if(id==='retreat')retreat();
+  else if(d.buy)buy(d.buy,$('rally').value);
+  else if(id==='dYes'){const f=dialogFn;dialogFn=null;$('ov').classList.remove('on');f&&f()}
+  else if(id==='dNo'){dialogFn=null;$('ov').classList.remove('on');renderBattle()}
+});
+document.addEventListener('change',e=>{if(!s)return;if(e.target.id==='medic'){s.players[curP()].medic=e.target.checked;commit()}});
+document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('mv-')){pick[e.target.id.slice(3)]=Math.max(0,parseInt(e.target.value)||0);if(moveMode)renderMap()}});
+
+/* ---------- start ---------- */
+buildCells();$('unitTable').innerHTML=`<thead><tr><th>Unit</th><th>Cost</th><th>Att</th><th>Def</th><th>Move</th><th>Notes</th></tr></thead><tbody>${UT.map(u=>`<tr><td data-l="Unit">${ico(u.k)} ${u.n}</td><td class="n" data-l="Cost">${u.c}</td><td class="n" data-l="Att">${u.a}</td><td class="n" data-l="Def">${u.d}</td><td class="n" data-l="Move">${u.m}</td><td data-l="Notes">${u.note}</td></tr>`).join('')}</tbody>`;if(GID){refresh(true);setInterval(()=>{if(!canAct()&&!document.hidden)refresh(false)},15000)}else{newGame();render();setupForm()}
+}
+</script>
+</body></html>
