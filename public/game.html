@@ -32,7 +32,7 @@ button.go{background:var(--acc);border-color:var(--acc);color:#fff}
 </style>
 <header class="band top">
   <div><h1>Last Costco Standing</h1><p>Five players, two alliances, one warehouse full of rotisserie chickens, and the bison of Yellowstone.</p></div>
-  <div class="status" id="status"><span class="pill">Loading the board…</span></div>
+  <a class="pill" href="/rules" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Rules</a><div class="status" id="status"><span class="pill">Loading the board…</span></div>
 </header>
 <style>.setup{padding-top:0;padding-bottom:12px}.setup .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:10px 0}
 .setup label{display:block;font-size:14px;color:var(--mute);margin-bottom:3px}.setup input{width:100%;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
@@ -117,7 +117,7 @@ textarea{width:100%;min-height:90px;border-radius:8px;border:1px solid var(--lin
     <li><b>Food:</b> every 3 units eat 1 food a turn. Short on food, you lose a unit for each one missing.</li>
     <li><b>Medicine:</b> in battle, spend 1 per round to cancel one hit. It also stops outbreaks.</li>
     <li><b>Bison</b> regrow 25% a round. Hunt a herd to zero and it barely recovers.</li></ul></div>
-  <div class="card"><h2>Winning</h2><p>After each round, each alliance scores 1 point per territory or waterway and 3 per Costco. First to <b>100</b> wins, or eliminate the other alliance.</p>
+  <div class="card"><h2>Winning</h2><p>After each round, each alliance scores 1 point per territory or waterway and 3 per Costco. First to <b>60</b> wins, or eliminate the other alliance.</p>
     <p class="muted">Valley Alliance: 3 players, next to the Bozeman Costco. Iron Caravan: 2 players, starts with two Costcos. Turns alternate between alliances.</p></div>
   <div class="card" style="grid-column:span 2"><h2>Playing by email</h2><ul>
     <li>When it's your move, you get an email with your private link. That link is your login, so don't forward it.</li>
@@ -205,7 +205,7 @@ const ico=(k,cls='ico')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-$
 const uList=u=>KEYS.filter(k=>u[k]>0).map(k=>`<span title="${UI[k].n}">${ico(k)} ${u[k]} ${UI[k].n}</span>`).join(', ')||'none';
 const passN=c=>KEYS.reduce((a,k)=>a+(k==='ky'||k==='rf'||UI[k].air?0:(c[k]||0)),0);
 const huntYield=i=>KEYS.reduce((a,k)=>a+(UI[k].air||UI[k].wat?0:(i[k]||0)*(k==='rm'?2:1)),0);
-const WIN=100,DRAW={sup:3,med:1,food:4};
+const WIN=60,DRAW={sup:3,med:1,food:4};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let pick={},s=null,sel=null,moveMode=false,dialogFn=null,GM=null,ME=null,HOST=false,VER=0,saving=Promise.resolve(),dirty=false;const GID=(location.pathname.match(/^\/g\/([a-z0-9]{10})/)||[])[1],TOK=new URLSearchParams(location.search).get('t')||'';

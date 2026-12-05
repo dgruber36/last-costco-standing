@@ -40,7 +40,7 @@ async function emailTurn(g, recap) {
   const subject = `${g.name}: your move, ${FACTIONS[p]} (round ${s.round})`;
   const text = `Howdy ${pl.name},\n\nIt's your move as ${FACTIONS[p]} in "${g.name}".\n\n${link(g, p)}\n\n` +
     (recap ? `What happened since your last look:\n${recap}\n\n` : '') +
-    `Score: ${TEAMS[0]} ${s.vp[0]}, ${TEAMS[1]} ${s.vp[1]} (first to 100).\n\nThat link is your login, so don't forward it.\n`;
+    `Score: ${TEAMS[0]} ${s.vp[0]}, ${TEAMS[1]} ${s.vp[1]} (first to 60).\n\nThat link is your login, so don't forward it.\n`;
   return sendMail(pl.email, subject, text);
 }
 async function emailWinner(g) {
@@ -80,6 +80,7 @@ function readBody(req) {
   });
 }
 const page = fs.readFileSync(path.join(__dirname, 'public', 'game.html'), 'utf8');
+const rulesPage = fs.readFileSync(path.join(__dirname, 'public', 'rules.html'), 'utf8');
 const emailOk = e => typeof e === 'string' && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(e) && e.length < 200;
 const recapOf = s => (s.log || []).filter(l => l.n > (s.prevTurnSeq || 0)).reverse().map(l => '- ' + l.t).join('\n');
 
@@ -90,6 +91,7 @@ const server = http.createServer(async (req, res) => {
   const t = url.searchParams.get('t') || '';
   try {
     if (req.method === 'GET' && url.pathname === '/healthz') return send(res, 200, { ok: true });
+    if (req.method === 'GET' && url.pathname === '/rules') return send(res, 200, rulesPage, 'text/html; charset=utf-8');
     if (req.method === 'GET' && (url.pathname === '/' || (parts[0] === 'g' && parts.length === 2))) return send(res, 200, page, 'text/html; charset=utf-8');
 
     // Create a game: { key, name, players:[{name,email}x5], state }

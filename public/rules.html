@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rules · Last Costco Standing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d6dacb,#141712);--panel:light-dark(#f5f6ef,#1f241c);--ink:light-dark(#1a1e17,#e7eadf);--mute:light-dark(#5b6352,#9ca592);--line:light-dark(#a3ab92,#4d5843);--acc:#e2661b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,48px) 16px 60px}
+h1,h2{font-family:"Big Shoulders Display",Impact,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,6vw,56px);font-weight:900}h2{font-size:28px;margin:0 0 8px}
+.lead{color:var(--mute);margin:6px 0 20px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+li{margin:4px 0}ul,ol{padding-left:22px;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+nav{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 6px;font-size:15px}nav a{color:var(--acc);font-weight:600}
+.key{display:inline-block;width:30px;vertical-align:middle;margin-right:6px}
+</style></head><body><main>
+<h1>Last Costco Standing: Rules</h1>
+<p class="lead">A play-by-email strategy game for 5 players, played like Axis &amp; Allies, set in Greater Yellowstone after the collapse.</p>
+<nav class="scroll"><a href="#goal">Goal</a><a href="#turn">Your turn</a><a href="#units">Units</a><a href="#combat">Combat</a><a href="#economy">Income and food</a><a href="#bison">Bison</a><a href="#map">The map</a><a href="#events">Events and gambles</a><a href="#email">Email play</a></nav>
+
+<section id="goal"><h2>Goal and teams</h2>
+<p>The first alliance to <b>60 points</b> wins. After every full round, each alliance scores 1 point per territory or waterway it holds and 3 per Costco. Wiping out the other alliance also wins.</p>
+<ul><li><b>Valley Alliance (3 players):</b> Gallatin Militia, Paradise Ranchers, Big Sky Lodge. Starts small, next to the Bozeman Costco.</li>
+<li><b>Iron Caravan (2 players):</b> Magic City Raiders, Snake River Syndicate. Starts with the Billings and Idaho Falls Costcos.</li>
+<li><b>Turn order:</b> Gallatin, Magic City, Paradise, Snake River, Big Sky.</li></ul></section>
+
+<section id="turn"><h2>Your turn</h2>
+<p>Turns follow Axis &amp; Allies order. Click "Next" on the turn card to move through the phases.</p>
+<ol><li><b>Purchase units</b> with IPCs and take your one gamble. Bought units wait until phase 5.</li>
+<li><b>Combat move:</b> send units into enemy or neutral ground. Stacks from several territories can join one attack. Empty enemy ground is captured right away.</li>
+<li><b>Conduct combat:</b> fight each battle on the battle board.</li>
+<li><b>Noncombat move:</b> move units that haven't moved into friendly ground, and hunt bison.</li>
+<li><b>Place units</b> in towns you hold, then <b>End turn</b> to collect income and feed your people. The next player is emailed automatically.</li></ol></section>
+
+<section id="units"><h2>Units</h2><div class="scroll"><table>
+<thead><tr><th>Unit</th><th class="n">Cost</th><th class="n">Att</th><th class="n">Def</th><th class="n">Move</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Kayaker</td><td class="n">2</td><td class="n">1</td><td class="n">1</td><td class="n">2</td><td>Amphibious: 2 water spaces or 1 land</td></tr>
+<tr><td>Climber</td><td class="n">3</td><td class="n">1</td><td class="n">2</td><td class="n">1</td><td>Basic infantry</td></tr>
+<tr><td>Skier</td><td class="n">4</td><td class="n">1</td><td class="n">2</td><td class="n">2</td><td>Fast infantry, ignores blizzards</td></tr>
+<tr><td>Ford Taurus</td><td class="n">5</td><td class="n">2</td><td class="n">1</td><td class="n">2</td><td>Raider, weak on defense</td></tr>
+<tr><td>Dually Ram (Cummins)</td><td class="n">6</td><td class="n">3</td><td class="n">3</td><td class="n">2</td><td>The tank. Hauls 2 bison per hunt</td></tr>
+<tr><td>Rafter</td><td class="n">7</td><td class="n">2</td><td class="n">2</td><td class="n">2</td><td>Water only. Fights like a destroyer, carries 2 land units</td></tr>
+<tr><td>Paraglider</td><td class="n">8</td><td class="n">3</td><td class="n">3</td><td class="n">3</td><td>Fighter. Flies over anything</td></tr>
+<tr><td>Super Cub</td><td class="n">10</td><td class="n">4</td><td class="n">1</td><td class="n">4</td><td>Bomber</td></tr></tbody></table></div>
+<p>Aircraft can't take territory or hold water. After a battle they fly back to where they started.</p></section>
+
+<section id="combat"><h2>Combat</h2><ul>
+<li>Every unit rolls one die. A roll at or under its Att (attacking) or Def (defending) number is a hit. The battle board sorts units into columns 1 to 4 by that number.</li>
+<li>Both sides roll at the same time. The defender loses its cheapest units first. The attacker picks its own casualties.</li>
+<li>After any round the attacker can roll again or retreat to a territory it attacked from. Defenders never retreat.</li>
+<li>Neutral looters defend at 2.</li>
+<li><b>Medicine:</b> with "Use medicine in battle" on, 1 medicine cancels 1 hit per round.</li>
+<li>Other players see the battle board update every few seconds, and anyone can replay past battles from "Recent battles".</li></ul></section>
+
+<section id="economy"><h2>Income and food</h2><ul>
+<li><b>Income:</b> each territory pays its IPC value at the end of your turn. Clinic towns add 1 medicine.</li>
+<li><b>Costcos</b> add 3 IPCs, 4 food and 1 medicine a turn until their stock runs out.</li>
+<li><b>Food:</b> every 3 units eat 1 food a turn. Each food you're short costs you a unit.</li>
+<li><b>Fishing:</b> boats on water catch food each turn, 1 on a river and 2 on a lake.</li></ul></section>
+
+<section id="bison"><h2>Hunting bison</h2><ol>
+<li>Hunt in the <b>Noncombat move</b> phase.</li>
+<li>Click a territory <b>you hold</b> that has bison. The map shows the herd size under its name.</li>
+<li>Any land units there that haven't moved this turn can hunt. Click <b>Hunt bison</b>.</li>
+<li>Each land unit brings back 1 food, and the Dually Ram brings 2. Hunters can't move afterward that turn.</li></ol>
+<p>The big herds are in Lamar Valley and Hayden Valley (10 each). Herds regrow 25% a round, but one hunted to zero comes back with only 1. To steal from a herd you don't hold, use the Poaching gamble.</p></section>
+
+<section id="map"><h2>The map</h2><ul>
+<li><b>Gray lines</b> are roads between land territories.</li>
+<li><b>Blue ovals</b> are water spaces: rivers and lakes. Only kayakers and rafters can sit on them.</li>
+<li><b>Dotted blue lines</b> are shore links: where boats launch from or land on a territory, and where water spaces connect.</li>
+<li><b>Bridges</b> (small squares) are where a road crosses a river. Land units can't cross a bridge while enemy boats are on that river.</li>
+<li><b>Rafts:</b> land units board from the shore if there's a free seat, ride along when the raft moves, and can unload onto any shore. Unloading into enemy ground is an amphibious attack.</li></ul></section>
+
+<section id="events"><h2>Events and gambles</h2>
+<p>Each turn starts with a die roll: <b>Outbreak</b> (lose units unless you have medicine), <b>Blizzard</b> (vehicles move 1, aircraft grounded), <b>Supply drop</b> (+4 IPCs), <b>Bison migration</b> (+4 bison in a park herd), or a quiet turn.</p>
+<div class="scroll"><table><thead><tr><th>Gamble (one per turn, Purchase phase)</th><th>Cost</th><th>Roll</th></tr></thead><tbody>
+<tr><td>Poker night</td><td>Bet 1–10 IPCs</td><td>1–3 lose it, 4 push, 5 win the bet, 6 win double</td></tr>
+<tr><td>Poaching</td><td>Free</td><td>4–5 steal 3 bison, 6 steal 5, 1 lose a unit</td></tr>
+<tr><td>Black market meds</td><td>4 IPCs</td><td>4–5 get 3 medicine, 6 get 5</td></tr>
+<tr><td>Bribe the looters</td><td>3 IPCs</td><td>3–5 one neutral leaves, 6 two leave</td></tr></tbody></table></div>
+<p>Poaching targets a herd next to your ground that your alliance doesn't hold.</p></section>
+
+<section id="email"><h2>Playing by email</h2><ul>
+<li>When it's your move, you get an email with your private link. That link is your login, so don't forward it.</li>
+<li>Play your turn and click End turn. The game saves and emails the next player on its own.</li>
+<li>Someone slow? Anyone can click "Remind them" on their link, once an hour.</li>
+<li>Open your link any time to watch the board. It refreshes by itself.</li></ul></section>
+</main></body></html>
