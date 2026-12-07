@@ -19,6 +19,7 @@ const FACTIONS = ['Gallatin Militia', 'Paradise Ranchers', 'Big Sky Lodge', 'Mag
 const TEAMS = ['Valley Alliance', 'Iron Caravan'];
 const ORDER = [0, 3, 1, 4, 2];
 const MAX_BODY = 1_000_000;
+const chatClock = new Map();
 
 /* ---------- email ---------- */
 let transport = null;
@@ -113,6 +114,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (parts[0] === 'api' && parts[1] === 'games' && parts[2]) {
+      // Read the body before loading the game so nothing else can slip in between load and save.
+      const body = req.method === 'POST' ? await readBody(req) : null;
       const g = load(parts[2]); if (!g) return send(res, 404, { error: 'Game not found.' });
       const me = who(g, t); if (!me) return send(res, 403, { error: 'That link is not valid for this game.' });
 
@@ -123,7 +126,7 @@ const server = http.createServer(async (req, res) => {
 
       // Save the board: { version, state }. Only the faction whose turn it is (or the host) may write.
       if (req.method === 'POST' && parts[3] === 'state') {
-        const b = await readBody(req);
+        const b = body;
         const old = g.state, mover = ORDER[old.cur];
         if (old.winner != null) return send(res, 409, { error: 'This game is over.' });
         if (!me.host && me.seat !== mover) return send(res, 403, { error: `It's ${FACTIONS[mover]}'s turn.` });
@@ -135,7 +138,7 @@ const server = http.createServer(async (req, res) => {
         g.state = s; g.version++; g.updated = new Date().toISOString(); save(g);
         let emailed = null;
         if (wonNow) { await emailWinner(g); emailed = 'everyone'; }
-        else if (turnEnded) { emailed = (await emailTurn(g, recapOf(s))) ? g.players[ORDER[s.cur]].name : false; g.lastNudge = Date.now(); save(g); }
+        else if (turnEnded) { g.lastNudge = Date.now(); save(g); emailed = (await emailTurn(g, recapOf(s))) ? g.players[ORDER[s.cur]].name : false; }
         return send(res, 200, { version: g.version, emailed });
       }
 
@@ -146,6 +149,28 @@ const server = http.createServer(async (req, res) => {
         g.lastNudge = Date.now(); save(g);
         const ok = await emailTurn(g, recapOf(g.state));
         return send(res, 200, { emailed: ok ? g.players[ORDER[g.state.cur]].name : false });
+      }
+
+      // Chat. Channels: 'all', or 0 / 1 for an alliance. Players see 'all' and their own alliance; the host sees everything.
+      const myTeam = me.host ? null : (me.seat < 3 ? 0 : 1);
+      const canSee = m => m.ch === 'all' || me.host || m.ch === myTeam;
+      if (req.method === 'GET' && parts[3] === 'chat') {
+        const since = +url.searchParams.get('since') || 0;
+        const msgs = (g.chat || []).filter(m => m.n > since && canSee(m));
+        return send(res, 200, { msgs, last: (g.chat || []).reduce((a, m) => Math.max(a, m.n), 0) });
+      }
+      if (req.method === 'POST' && parts[3] === 'chat') {
+        const text = String(body.text || '').trim().slice(0, 500);
+        if (!text) return send(res, 400, { error: 'Type a message first.' });
+        let ch = body.ch === 'all' ? 'all' : me.host ? (body.ch === 0 || body.ch === 1 ? body.ch : 'all') : myTeam;
+        const key = t, now = Date.now();
+        if (now - (chatClock.get(key) || 0) < 400) return send(res, 429, { error: 'Slow down a little.' });
+        chatClock.set(key, now);
+        g.chat = g.chat || [];
+        const m = { n: (g.chat.length ? g.chat[g.chat.length - 1].n : 0) + 1, at: new Date().toISOString(), seat: me.host ? null : me.seat, ch, text };
+        g.chat.push(m); if (g.chat.length > 400) g.chat = g.chat.slice(-400);
+        save(g);
+        return send(res, 200, { msg: m });
       }
     }
     send(res, 404, { error: 'Not found.' });
