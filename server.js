@@ -20,6 +20,8 @@ const TEAMS = ['Valley Alliance', 'Iron Caravan'];
 const ORDER = [0, 3, 1, 4, 2];
 const MAX_BODY = 1_000_000;
 const chatClock = new Map();
+const REACTIONS = ['👍', '😂', '🔥', '😮', '💀', '🦬'];
+const chatRev = g => g.chatRev || (g.chat || []).reduce((a, m) => Math.max(a, m.u || m.n), 0);
 
 /* ---------- email ---------- */
 let transport = null;
@@ -156,8 +158,8 @@ const server = http.createServer(async (req, res) => {
       const canSee = m => m.ch === 'all' || me.host || m.ch === myTeam;
       if (req.method === 'GET' && parts[3] === 'chat') {
         const since = +url.searchParams.get('since') || 0;
-        const msgs = (g.chat || []).filter(m => m.n > since && canSee(m));
-        return send(res, 200, { msgs, last: (g.chat || []).reduce((a, m) => Math.max(a, m.n), 0) });
+        const msgs = (g.chat || []).filter(m => (m.u || m.n) > since && canSee(m));
+        return send(res, 200, { msgs, last: chatRev(g) });
       }
       if (req.method === 'POST' && parts[3] === 'chat') {
         const text = String(body.text || '').trim().slice(0, 500);
@@ -168,8 +170,21 @@ const server = http.createServer(async (req, res) => {
         chatClock.set(key, now);
         g.chat = g.chat || [];
         const m = { n: (g.chat.length ? g.chat[g.chat.length - 1].n : 0) + 1, at: new Date().toISOString(), seat: me.host ? null : me.seat, ch, text };
+        g.chatRev = Math.max(chatRev(g), m.n) + 1; m.u = g.chatRev;
         g.chat.push(m); if (g.chat.length > 400) g.chat = g.chat.slice(-400);
         save(g);
+        return send(res, 200, { msg: m });
+      }
+      // Toggle an emoji reaction on a message: { n, e }
+      if (req.method === 'POST' && parts[3] === 'react') {
+        const m = (g.chat || []).find(x => x.n === body.n);
+        if (!m || !canSee(m)) return send(res, 404, { error: 'Message not found.' });
+        if (!REACTIONS.includes(body.e)) return send(res, 400, { error: 'Unknown reaction.' });
+        const who = me.host ? 'h' : me.seat;
+        m.r = m.r || {}; const list = m.r[body.e] || [];
+        m.r[body.e] = list.includes(who) ? list.filter(x => x !== who) : list.concat(who);
+        if (!m.r[body.e].length) delete m.r[body.e];
+        g.chatRev = chatRev(g) + 1; m.u = g.chatRev; save(g);
         return send(res, 200, { msg: m });
       }
     }

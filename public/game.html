@@ -147,6 +147,8 @@ textarea{width:100%;min-height:90px;border-radius:8px;border:1px solid var(--lin
 .chtabs{display:flex;gap:6px;padding:8px 12px 0;flex-wrap:wrap}.chtabs button{min-height:36px;padding:0 12px;font-size:14px}.chtabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .msgs{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.msg{background:var(--bg);border-radius:10px;padding:7px 10px;max-width:90%;align-self:flex-start;overflow-wrap:anywhere}.msg.me{align-self:flex-end;background:color-mix(in srgb,var(--acc) 18%,var(--bg))}
 .msg b{font-size:13px}.msg time{font-size:12px;color:var(--mute);margin-left:6px}.msg p{margin:2px 0 0;font-size:15px;white-space:pre-wrap}
+.reacts{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.rc{min-height:30px;padding:0 8px;border-radius:15px;font-size:14px;font-weight:600;background:var(--panel)}.rc.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 20%,var(--panel))}.rc.add{color:var(--mute);font-weight:400}
+.picker{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.picker button{min-height:40px;min-width:44px;padding:0;font-size:22px;border-radius:10px}
 .chatin{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.chatin textarea{flex:1;min-height:44px;max-height:120px;resize:none;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:10px;font:16px/1.3 Barlow,sans-serif}
 @media(max-width:600px){.chat{right:0;left:0;bottom:0;width:100%;height:75vh;border-radius:14px 14px 0 0}.chat.on~.chatbtn{display:none}}
 </style>
@@ -534,19 +536,22 @@ function seen(c){try{return +localStorage.getItem(chKey(c))||0}catch(e){return 0
 function markSeen(c){const n=CHAT.filter(m=>String(m.ch)===String(c)).reduce((a,m)=>Math.max(a,m.n),0);try{localStorage.setItem(chKey(c),n)}catch(e){}}
 function chatTabs(){if(!GM)return[];if(HOST)return[['all','Everyone'],['0',TEAMS[0]],['1',TEAMS[1]]];return[['all','Everyone'],[String(P[ME].team),'My team']]}
 function unread(){return chatTabs().reduce((a,[c])=>a+CHAT.filter(m=>String(m.ch)===c&&m.n>seen(c)&&!(m.seat===ME&&!HOST)).length,0)}
-async function pollChat(){if(!GM)return;try{const r=await api(`/chat?since=${chatLast}`);if(r.msgs.length){CHAT=CHAT.concat(r.msgs);chatLast=Math.max(chatLast,...r.msgs.map(m=>m.n));renderChat()}}catch(e){}}
+const REACT=['👍','😂','🔥','😮','💀','🦬'];let picker=null;
+function mergeMsgs(list){list.forEach(m=>{const i=CHAT.findIndex(x=>x.n===m.n);if(i>=0)CHAT[i]=m;else CHAT.push(m)});CHAT.sort((a,b)=>a.n-b.n)}
+async function pollChat(){if(!GM)return;try{const r=await api(`/chat?since=${chatLast}`);chatLast=Math.max(chatLast,r.last||0);if(r.msgs.length){mergeMsgs(r.msgs);renderChat()}}catch(e){}}
+async function react(n,e){picker=null;try{const r=await api('/react',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({n,e})});mergeMsgs([r.msg]);renderChat()}catch(err){toast(err.message)}}
 function renderChat(){if(!GM)return;$('chatBtn').hidden=false;
   if(chatOpen)markSeen(chatTab);const u=unread();$('chatBadge').hidden=!u;$('chatBadge').textContent=u;
   $('chtabs').innerHTML=chatTabs().map(([c,n])=>{const k=CHAT.filter(m=>String(m.ch)===c&&m.n>seen(c)&&m.seat!==ME).length;return`<button data-chtab="${c}" class="${c===chatTab?'on':''}">${esc(n)}${k&&c!==chatTab?` (${k})`:''}</button>`}).join('');
   if(!chatOpen)return;const box=$('msgs'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
   const list=CHAT.filter(m=>String(m.ch)===chatTab);
   box.innerHTML=list.length?list.map(m=>{const who=m.seat==null?'Host':(GM.players[m.seat]||{}).name||P[m.seat].n,c=m.seat==null?'var(--ink)':P[m.seat].c,mine=HOST?m.seat==null:m.seat===ME;
-    return`<div class="msg${mine?' me':''}"><b style="color:${c}">${esc(who)}</b>${m.seat!=null?`<span class="muted" style="font-size:12px"> · ${esc(P[m.seat].n)}</span>`:''}<time>${new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time><p>${esc(m.text)}</p></div>`}).join(''):`<p class="muted">${chatTab==='all'?'Nobody has said anything yet. Everyone in the game sees this channel.':'Only your alliance sees this channel.'}</p>`;
+    return`<div class="msg${mine?' me':''}"><b style="color:${c}">${esc(who)}</b>${m.seat!=null?`<span class="muted" style="font-size:12px"> · ${esc(P[m.seat].n)}</span>`:''}<time>${new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time><p>${esc(m.text)}</p><div class="reacts">${Object.entries(m.r||{}).map(([e,ws])=>{const mineR=ws.includes(HOST?'h':ME),names=ws.map(w=>w==='h'?'Host':(GM.players[w]||{}).name||P[w].n).join(', ');return`<button class="rc${mineR?' on':''}" data-react="${m.n}|${e}" title="${esc(names)}" aria-label="${e} ${ws.length}, ${esc(names)}">${e} ${ws.length}</button>`}).join('')}<button class="rc add" data-pick="${m.n}" aria-label="Add reaction">+&#9786;</button></div>${picker===m.n?`<div class="picker">${REACT.map(e=>`<button data-react="${m.n}|${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>`:''}</div>`}).join(''):`<p class="muted">${chatTab==='all'?'Nobody has said anything yet. Everyone in the game sees this channel.':'Only your alliance sees this channel.'}</p>`;
   if(atEnd||!box.dataset.init){box.scrollTop=box.scrollHeight;box.dataset.init=1}}
 function toggleChat(){chatOpen=!chatOpen;$('chat').classList.toggle('on',chatOpen);$('chatBtn').hidden=chatOpen&&innerWidth<=600;$('msgs').dataset.init='';renderChat();if(chatOpen&&innerWidth>600)$('chatText').focus()}
 function setChatTab(c){chatTab=c;$('msgs').dataset.init='';renderChat()}
 async function sendChat(){const el=$('chatText'),text=el.value.trim();if(!text)return;const ch=chatTab==='all'?'all':HOST?+chatTab:'team';
-  try{const r=await api('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,ch})});el.value='';CHAT.push(r.msg);chatLast=Math.max(chatLast,r.msg.n);$('msgs').dataset.init='';renderChat()}catch(e){toast(e.message)}}
+  try{const r=await api('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,ch})});el.value='';mergeMsgs([r.msg]);$('msgs').dataset.init='';renderChat()}catch(e){toast(e.message)}}
 async function refresh(force){if(!GID)return;try{const j=await api(force?'':`?since=${VER}`);if(j.unchanged)return;GM=j;ME=j.me;HOST=j.host;VER=j.version;s=norm(j.state);document.title=`${j.name} · Last Costco Standing`;render()}catch(e){if(!s){$('setupBand').hidden=false;$('setupBand').innerHTML=`<div class="card"><h2>Can't open this game</h2><p>${esc(e.message)}</p></div>`;newGame();render()}}}
 function setupForm(){const b=$('setupBand');b.hidden=false;
   b.innerHTML=`<div class="card"><h2>Start a game</h2><p class="muted">Fill in who plays each faction. Everyone gets an email with their private link, and the first player is told it's their move.</p>
@@ -588,7 +593,7 @@ $('mapwrap').addEventListener('click',e=>{if(Date.now()-noClick<300)return;const
   if(moveMode&&sel&&t!==sel){const c=counts();if(reach(sel,curP(),c).has(t))return doMove(sel,t,counts());moveMode=false}
   if(sel!==t)pick={};sel=t;render()});
 $('mapwrap').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('.node');if(g){e.preventDefault();g.dispatchEvent(new MouseEvent('click',{bubbles:true}))}}if(e.key==='Escape'){moveMode=false;render()}});
-document.addEventListener('click',e=>{const id=e.target.id,d=e.target.dataset;if(id==='createGame')return createGame();if(id==='chatBtn'||id==='chatClose')return toggleChat();if(id==='chatSend')return sendChat();if(d.chtab!=null)return setChatTab(d.chtab);if(!s)return;
+document.addEventListener('click',e=>{const id=e.target.id,d=e.target.dataset;if(id==='createGame')return createGame();if(id==='chatBtn'||id==='chatClose')return toggleChat();if(id==='chatSend')return sendChat();if(d.chtab!=null)return setChatTab(d.chtab);if(d.react){const[n,em]=d.react.split('|');return react(+n,em)}if(d.pick){picker=picker===+d.pick?null:+d.pick;return renderChat()}if(!s)return;
   if(id==='startMv'){moveMode=true;renderMap();renderTerr()}
   else if(id==='cancelMv'){moveMode=false;render()}
   else if(id==='hunt')hunt(sel);
