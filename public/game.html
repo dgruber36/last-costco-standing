@@ -271,7 +271,7 @@ function checkElim(k){if(k==='L'||k<0||!s.players[k].alive)return;if(!terrsOf(k)
 const PH=['buy','combat','battles','move','place'],PHN={buy:'Purchase',combat:'Combat move',battles:'Conduct combat',move:'Noncombat move',place:'Place units'};
 function norm(g){if(!g)return g;g.phase=g.phase||'buy';g.pending=g.pending||{};g.att=g.att||{};g.reports=g.reports||[];if(g.battle&&!g.battle.rounds){const B=g.battle;g.att[B.b]={p:B.p,u:B.u,from:{[B.a]:{...B.u}}};g.battle={b:B.b,round:0,rounds:[],need:0}}return g}
 function startTurn(){
-  s.turnSeq=s.seq||0;s.gambled=false;s.moved={};s.phase='buy';s.pending={};s.att={};s.battle=null;s.blizzard=false;const p=curP(),pl=s.players[p],r=d6();let ev;
+  s.turnSeq=s.seq||0;s.gambled=false;s.undo=[];s.moved={};s.phase='buy';s.pending={};s.att={};s.battle=null;s.blizzard=false;const p=curP(),pl=s.players[p],r=d6();let ev;
   if(r===1&&unitsOf(p)){const n=Math.max(1,Math.floor(unitsOf(p)/6)),saved=Math.min(pl.med,n);pl.med-=saved;let lost=n-saved;
     for(const t of T){if(!lost)break;const u=s.units[t.id][p];if(u)lost=kill(u,lost),clean(t.id)}
     ev={n:'Outbreak',t:`${n} unit${n>1?'s':''} fell sick. Medicine saved ${saved}.`}}
@@ -299,6 +299,9 @@ function roundEnd(){
   if(s.winner==null&&(s.vp[0]>=WIN||s.vp[1]>=WIN)){s.winner=s.vp[0]>=s.vp[1]?0:1;log(`${TEAMS[s.winner]} reaches ${WIN} and controls the Greater Yellowstone.`)}
   s.round++;
 }
+const UNDO_F=['units','own','moved','att','players','herd','log','seq','pending','winner'];
+function snap(label){s.undo=s.undo||[];const o={label};UNDO_F.forEach(f=>o[f]=s[f]);s.undo.push(JSON.stringify(o));if(s.undo.length>15)s.undo.shift()}
+function undo(){if(!canAct()||s.battle||!(s.undo&&s.undo.length))return;const o=JSON.parse(s.undo.pop());UNDO_F.forEach(f=>{if(f in o)s[f]=o[f];else delete s[f]});moveMode=false;pick={};toast(`Undid: ${o.label}.`);commit()}
 function doMove(a,b,c){
   const p=curP(),id=idle(a,p);if(!tot(c))return toast('Pick some units to move.');
   if(s.phase!=='combat'&&s.phase!=='move')return toast('Units move in the Combat move and Noncombat move phases.');
@@ -307,6 +310,7 @@ function doMove(a,b,c){
   if(c.rf>0&&passN(c)>2*c.rf)return toast('Each raft carries 2 land units.');
   const hold=!hostile(b,p)&&(WAT(b)||s.own[b]<0||P[s.own[b]].team!==P[p].team);if(hold&&!landTot(c))return toast(WAT(b)?"Aircraft can't hold water. Send kayakers.":"Aircraft can't take territory alone. Send a land unit with them.");
   if(s.phase==='move'&&(hostile(b,p)||hold&&!WAT(b)))return toast('Attacks and captures happen in the Combat move phase.');
+  snap(`${tot(c)} unit${tot(c)>1?'s':''} from ${TI[a].n} to ${TI[b].n}`);
   const u=G(a,p);for(const k in c)add(u,k,-c[k]);clean(a);
   if(hostile(b,p)){const A=s.att[b]||(s.att[b]={p,u:{},from:{}});for(const k in c){add(A.u,k,c[k]);add(A.from[a]||(A.from[a]={}),k,c[k])}log(`${P[p].n} sent ${tot(c)} to attack ${TI[b].n}.`)}
   else{const d=G(b,p);for(const k in c)add(d,k,c[k]);markMoved(b,p,c);const o=s.own[b];if(!WAT(b)&&(o<0||P[o].team!==P[p].team))capture(b,p);else log(`${P[p].n} moved ${tot(c)} into ${TI[b].n}.`)}
@@ -349,14 +353,14 @@ function retreat(to){const B=s.battle,A=s.att[B.b];if(!A.from[to])return;const d
 function callOff(b){const A=s.att[b];if(!A||s.phase!=='combat')return;const u={...A.u};for(const o in A.from){const d=G(o,A.p);for(const k in A.from[o])add(d,k,A.from[o][k])}delete s.att[b];log(`${P[A.p].n} called off the attack on ${TI[b].n}.`);commit()}
 function nextPhase(){const i=PH.indexOf(s.phase);if(i<0||i>=PH.length-1)return;
   if(s.phase==='battles'&&Object.keys(s.att).length)return toast('Fight every battle first.');
-  let nx=PH[i+1];if(nx==='battles'&&!Object.keys(s.att).length)nx='move';s.phase=nx;moveMode=false;log(`${P[curP()].n}: ${PHN[nx]}.`);commit()}
-function hunt(t){if(s.phase!=='move')return toast('Hunting happens in the Noncombat move phase.');const p=curP(),i=idle(t,p),y=Math.min(huntYield(i),s.herd[t]||0);if(!y)return toast('Nothing to hunt here.');s.herd[t]-=y;s.players[p].food+=y;const land={};KEYS.forEach(k=>{if(!UI[k].air)land[k]=i[k]});markMoved(t,p,land);log(`${P[p].n} took ${y} bison at ${TI[t].n}.`);commit()}
+  let nx=PH[i+1];if(nx==='battles'&&!Object.keys(s.att).length)nx='move';s.phase=nx;s.undo=[];moveMode=false;log(`${P[curP()].n}: ${PHN[nx]}.`);commit()}
+function hunt(t){if(s.phase!=='move')return toast('Hunting happens in the Noncombat move phase.');const p=curP(),i=idle(t,p),y=Math.min(huntYield(i),s.herd[t]||0);if(!y)return toast('Nothing to hunt here.');snap(`hunt at ${TI[t].n}`);s.herd[t]-=y;s.players[p].food+=y;const land={};KEYS.forEach(k=>{if(!UI[k].air)land[k]=i[k]});markMoved(t,p,land);log(`${P[p].n} took ${y} bison at ${TI[t].n}.`);commit()}
 const rallyOK=(t,p)=>s.own[t]===p&&(TI[t].sup>=2||TI[t].cc||!terrsOf(p).some(x=>x.sup>=2||x.cc));
 function buy(k){if(s.phase!=='buy')return toast('Buy units in the Purchase phase.');const p=curP(),pl=s.players[p];if(pl.sup<UI[k].c)return toast('Not enough IPCs.');pl.sup-=UI[k].c;add(s.pending,k,1);commit()}
 function unbuy(k){if(s.phase!=='buy'||!(s.pending[k]>0))return;s.pending[k]--;s.players[curP()].sup+=UI[k].c;commit()}
 function place(k,t){if(s.phase!=='place')return;const p=curP(),n=s.pending[k]||0;if(!n)return;if(!rallyOK(t,p))return toast('Pick a town you hold.');let dest=t;
   if(k==='rf'){dest=NB[t].find(x=>WAT(x)&&!hostile(x,p));if(!dest)return toast('Rafts launch on water next to the town. Pick a town on a river or lake.')}
-  add(G(dest,p),k,n);markMoved(dest,p,{[k]:n});s.pending[k]=0;log(`${P[p].n} placed ${n} ${UI[k].n}${n>1?'s':''} in ${TI[dest].n}.`);commit()}
+  snap(`placing ${UI[k].n}s in ${TI[dest].n}`);add(G(dest,p),k,n);markMoved(dest,p,{[k]:n});s.pending[k]=0;log(`${P[p].n} placed ${n} ${UI[k].n}${n>1?'s':''} in ${TI[dest].n}.`);commit()}
 
 const GAM={poker:{n:'Poker night'},poach:{n:'Poaching'},meds:{n:'Black market meds',c:4},bribe:{n:'Bribe the looters',c:3}};
 const mineNear=(t,p)=>NB[t].some(n=>s.own[n]===p);
@@ -441,13 +445,13 @@ function renderTurn(){
   <div class="res"><div><b>${pl.sup}</b><span>IPCs</span></div><div><b>${pl.food}</b><span>food (eats ${need})</span></div><div><b>${pl.med}</b><span>medicine</span></div></div>
   <ol class="phases">${PH.map((x,j)=>`<li class="${j<i?'done':j===i?'now':''}">${PHN[x]}</li>`).join('')}</ol>`;
   const tip={buy:'Buy units and take your one gamble. New units arrive in the last phase.',combat:'Drag pieces on the map, or use the territory panel. Move units into enemy or neutral ground to attack. Several stacks can join one attack. Empty enemy ground is captured right away.',
-    battles:'Fight each battle on the battle board.',move:'Drag pieces on the map to move units that haven\'t moved yet into friendly ground, and hunt bison. Faded pieces have already moved.',place:'Put the units you bought into towns you hold, then end your turn.'}[s.phase];
+    battles:'Fight each battle on the battle board. Moves can no longer be undone.',move:'Drag pieces on the map to move units that haven\'t moved yet into friendly ground, and hunt bison. Faded pieces have already moved.',place:'Put the units you bought into towns you hold, then end your turn.'}[s.phase];
   h+=`<p class="muted" style="margin:6px 0">${tip}</p>`;
   if(s.event)h+=`<div class="ev"><b>${esc(s.event.n)}.</b> ${esc(s.event.t)}</div>`;
   if(s.phase==='battles'&&Object.keys(s.att).length)h+=`<h3>Battles to fight</h3><div class="chips">${Object.keys(s.att).map(b=>`<span class="chip row" style="justify-content:space-between">${esc(TI[b].n)}${ok?`<button data-fight="${b}" class="go" style="min-height:36px">Fight</button>`:''}</span>`).join('')}</div>`;
   h+=`<label class="tog"><input type="checkbox" id="medic" ${pl.medic?'checked':''} ${ok?'':'disabled'}> Use medicine in battle</label>`;
   const last=s.phase==='place',blocked=s.battle||(s.phase==='battles'&&Object.keys(s.att).length);
-  h+=`<div class="row" style="margin-top:10px">${ok?(last?`<button class="go" id="endTurn">End turn</button>`:`<button class="go" id="nextPhase" ${blocked?'disabled':''}>Next: ${PHN[PH[i+1]==='battles'&&!Object.keys(s.att).length?'move':PH[i+1]]}</button>`):''}${GM&&!ok&&s.winner==null?`<button id="nudge">Remind them</button>`:''}</div>${GM&&!ok&&s.winner==null?`<p class="muted">Waiting on ${esc(P[p].n)} (${PHN[s.phase]}). You'll get an email when it's your move.</p>`:''}`;
+  h+=`<div class="row" style="margin-top:10px">${ok?((s.undo&&s.undo.length&&!s.battle?`<button id="undo">Undo last move</button>`:'')+(last?`<button class="go" id="endTurn">End turn</button>`:`<button class="go" id="nextPhase" ${blocked?'disabled':''}>Next: ${PHN[PH[i+1]==='battles'&&!Object.keys(s.att).length?'move':PH[i+1]]}</button>`)):''}${GM&&!ok&&s.winner==null?`<button id="nudge">Remind them</button>`:''}</div>${GM&&!ok&&s.winner==null?`<p class="muted">Waiting on ${esc(P[p].n)} (${PHN[s.phase]}). You'll get an email when it's your move.</p>`:''}`;
   $('turnCard').innerHTML=h;
 }
 function counts(){const g=k=>{const e=$('mv-'+k);return e?Math.max(0,parseInt(e.value)||0):0},o={};KEYS.forEach(k=>o[k]=g(k));return o}
@@ -606,6 +610,7 @@ document.addEventListener('click',e=>{const id=e.target.id,d=e.target.dataset;if
   else if(id==='retreat')retreat($('retreatTo').value);
   else if(id==='takeCas'){const c={};KEYS.forEach(k=>{const e=$('cs-'+k);if(e)c[k]=Math.max(0,parseInt(e.value)||0)});takeCasualties(c)}
   else if(id==='nextPhase')nextPhase();
+  else if(id==='undo')undo();
   else if(id==='zoomIn')setZoom(ZOOM+0.6);
   else if(id==='zoomOut')setZoom(ZOOM-0.6);
   else if(id==='callOff')callOff(sel);
